@@ -16,8 +16,8 @@ manifest = {
     "name": "Company_Armor",
     "version_number": version,
     "website_url": "https://github.com/9-7-8/LC_CompanyArmor",
-    "description": "Armor you wear, researched with Company R&D: eight tiers from leather to unobtanium, drawn on your body, pieces against knockback, lifting, head grabs and webs, and wards that make every one-shot kill take more tries.",
-    "dependencies": ["BepInEx-BepInExPack-5.4.2305", "Evaisa-LethalLib-1.2.0", "9_7_8-CompanyRnD-0.13.0"],
+    "description": "Armor you wear, from the store or researched with Company R&D: eight tiers from leather to unobtanium, drawn on your body, pieces against knockback, lifting, head grabs and webs, and wards that make every one-shot kill take more tries.",
+    "dependencies": ["BepInEx-BepInExPack-5.4.2305", "Evaisa-LethalLib-1.2.0"],
 }
 assert len(manifest["description"]) <= 250, len(manifest["description"])
 

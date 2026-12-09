@@ -7,19 +7,20 @@ using UnityEngine;
 
 namespace CompanyArmorMod
 {
-    /// <summary>Company Armor: armor you wear, researched with Company R&amp;D and bought per player from CRD STORE. It blocks
+    /// <summary>Company Armor: armor you wear, researched with Company R&amp;D and bought per player from CRD STORE, or without
+    /// Company R&amp;D bought in the game's store (its own section). It blocks
     /// part of every hit until it wears out. Special pieces stop knockback, being lifted, head grabs and spider webs; wards
     /// make each one-shot kill take more tries.</summary>
     [BepInPlugin(Guid, Name, Version)]
     [BepInDependency("evaisa.lethallib")]
-    [BepInDependency(CrdGuid, "0.13.0")]
+    [BepInDependency(CrdGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(LethalConfigSupport.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(LobbyCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.1.0";
+        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.2.0";
         internal const string CrdGuid = "nine78.companyrnd";
-        internal const string Description = "Armor you wear, from Company R&D: eight tiers from leather to unobtanium, pieces against knockback, lifting, head grabs and webs, and wards that slow every one-shot kill.";
+        internal const string Description = "Armor you wear, researched with Company R&D or bought in the store: eight tiers from leather to unobtanium, pieces against knockback, lifting, head grabs and webs, and wards that slow every one-shot kill.";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled, WardsNeedArmor, ShowHud, ShowOnPlayers;
         internal static ConfigEntry<int> WardLevels, WardSeconds, BootsLevels;
@@ -50,17 +51,17 @@ namespace CompanyArmorMod
             foreach (var d in Defs.Armor)
             {
                 string s = "Armor - " + d.Name;
-                d.On = Config.Bind(s, "Enabled", true, $"{d.Name}: researched with Company R&D after the tier before it, then sold in CRD STORE. Off: not researched or sold.");
+                d.On = Config.Bind(s, "Enabled", true, $"{d.Name}: with Company R&D, researched after the tier before it, then sold in CRD STORE; without it, sold in the game's store from the start. Off: not researched or sold.");
                 d.Block = Config.Bind(s, "BlockPercent", d.DefaultBlock, new ConfigDescription("How much of every hit it blocks, in percent.", new AcceptableValueRange<int>(1, 100)));
                 d.Durability = Config.Bind(s, "Durability", d.DefaultDurability, new ConfigDescription("How much damage it blocks in all before it breaks.", new AcceptableValueRange<int>(1, 5000)));
-                d.Price = Config.Bind(s, "Price", d.DefaultPrice, new ConfigDescription("What CRD STORE charges for one, before any discount.", new AcceptableValueRange<int>(0, 5000)));
+                d.Price = Config.Bind(s, "Price", d.DefaultPrice, new ConfigDescription("What one costs, before any discount: in CRD STORE with Company R&D, in the game's store without it. Read at start.", new AcceptableValueRange<int>(0, 5000)));
                 d.Effect = $"Worn armor: blocks {d.Block.Value}% of every hit until it has blocked {d.Durability.Value} damage.";
             }
             foreach (var d in Defs.Pieces)
             {
                 string s = "Piece - " + d.Name;
                 d.On = Config.Bind(s, "Enabled", true, d.Effect + " Off: not researched or sold.");
-                d.Price = Config.Bind(s, "Price", d.DefaultPrice, new ConfigDescription("What CRD STORE charges for one, before any discount.", new AcceptableValueRange<int>(0, 5000)));
+                d.Price = Config.Bind(s, "Price", d.DefaultPrice, new ConfigDescription("What one costs, before any discount: in CRD STORE with Company R&D, in the game's store without it. Read at start.", new AcceptableValueRange<int>(0, 5000)));
                 if (d.Piece == Piece.Boots) d.MaxLevel = BootsLevels.Value;
             }
             foreach (var w in Defs.Wards)

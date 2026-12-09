@@ -1,13 +1,13 @@
 # Company Armor
 
-A Lethal Company (v81) mod: armor you wear, made through [Company R&D](https://github.com/9-7-8/company-rnd). The crew researches each armor tier at a Company R&D robot, in order; then each player buys their own from `CRD STORE`, picks it up and puts it on. It blocks part of every hit until it wears out. Four special pieces each stop one thing monsters do to you, and wards make every one-shot kill take more tries.
+A Lethal Company (v81) mod: armor you wear. With [Company R&D](https://github.com/9-7-8/company-rnd) installed, the crew researches each armor tier at a Company R&D robot, in order, and each player buys their own from `CRD STORE`. Without it, every tier and piece is in the game's own store from the start, in a section of its own (`COMPANY ARMOR:`). Then you pick it up and put it on. It blocks part of every hit until it wears out. Four special pieces each stop one thing monsters do to you, and wards make every one-shot kill take more tries.
 
-Needs Company R&D 0.13.0 or newer, and LethalLib. Everyone in the lobby needs the mod.
+Needs LethalLib. Company R&D (0.13.0 or newer) is optional: a soft dependency since 0.2.0. Everyone in the lobby needs the mod, and either all with Company R&D or all without.
 
 ## What it adds
 
 ### Armor (eight tiers, each a setting)
-| Tier | Blocks of each hit | Blocks in all before it breaks | CRD base price |
+| Tier | Blocks of each hit | Blocks in all before it breaks | Price |
 |---|---|---|---|
 | Leather armor | 20% | 40 | 60 |
 | Kevlar vest | 30% | 70 | 100 |
@@ -18,7 +18,7 @@ Needs Company R&D 0.13.0 or newer, and LethalLib. Everyone in the lobby needs th
 | Vibranium plate | 70% | 240 | 400 |
 | Unobtanium plate | 80% | 320 | 520 |
 
-- Each tier is researched after the one before it. Hold it and press **LMB** to put it on; the item goes and you wear it. One armor at a time: putting on another drops the old one at your feet, with its wear.
+- With Company R&D, each tier is researched after the one before it. Without it, all are for sale from day one; the price rises with the tier (pieces: 100 to 120). The same `Price` setting counts in both stores. Hold it and press **LMB** to put it on; the item goes and you wear it. One armor at a time: putting on another drops the old one at your feet, with its wear.
 - It blocks hits that go through the game's `PlayerControllerB.DamagePlayer`: monsters, turrets, mines, other players. Not fall damage, drowning, choking or being left behind.
 - Your HUD shows what you wear, under your health, in the game's terminal font: `STEEL PLATE 72%`.
 - Dying drops your armor (with its wear) and pieces by your body. Being fired loses them, like the ship's other things.
@@ -29,16 +29,17 @@ Needs Company R&D 0.13.0 or newer, and LethalLib. Everyone in the lobby needs th
 | Piece | What it stops |
 |---|---|
 | Bracing harness | Knockback: Old Bird stomps, Sapsucker kicks, Feiopar pounces, mine blasts, the Kidnapper Fox's fling |
-| Weighted boots | Being lifted or dragged: Tulip Snakes can't fly you up, the Kidnapper Fox's tongue can't pull you. Researched further (up to 3 levels), each level makes a Forest Keeper fumble one more grab at you each day: he goes through his whole grab with nobody in his hand |
+| Weighted boots | Being lifted or dragged: Tulip Snakes can't fly you up, the Kidnapper Fox's tongue can't pull you. Researched further with Company R&D (up to 3 levels), each level makes a Forest Keeper fumble one more grab at you each day: he goes through his whole grab with nobody in his hand. Without Company R&D, worn boots give one fumble a day |
 | Gorget | Head grabs: a Snare Flea can't latch on |
 | Web cutters | Bunker Spider webs: walking into one cuts it, and it doesn't slow or hold you |
 
 ### Wards (research only)
-One Company R&D project per monster that kills in one go: Bracken, Masked, Jester, Eyeless dog, Old Bird, Earth Leviathan, Nutcracker, Maneater, Barber, Kidnapper Fox, Ghost Girl. Each level (up to 3 by default) makes that kind of monster fail to kill you once more each day, after which it can't kill you for a few seconds, so you can get away. By default wards only work while you wear armor.
+One Company R&D project per monster that kills in one go: Bracken, Masked, Jester, Eyeless dog, Old Bird, Earth Leviathan, Nutcracker, Maneater, Barber, Kidnapper Fox, Ghost Girl. Each level (up to 3 by default) makes that kind of monster fail to kill you once more each day, after which it can't kill you for a few seconds, so you can get away. By default wards only work while you wear armor. Without Company R&D there are no wards (they're research only): monsters kill as usual, and the log says so once.
 
 ## How it works
 - **Items:** when the game's network starts (`GameNetworkManager.Start`, prefix), each armor item is a copy of a vanilla item (`NetworkPrefabs.CloneNetworkPrefab`): Metal sheet for armor, Steering wheel, Big bolt, Ring and Kitchen knife for the pieces, tinted. The copy's own behaviour is replaced by `ArmorItem` (a `PhysicsProp`), which saves its wear with the game.
-- **Research and store:** through Company R&D's API: `Api.AddItemGear` for armor and pieces (sold in CRD STORE once researched), `Api.AddLevels` for wards, `Api.GetLevel` to read levels.
+- **Research and store:** with Company R&D (0.13.0 or newer, found in `Chainloader.PluginInfos`), through its API: `Api.AddItemGear` for armor and pieces (sold in CRD STORE once researched), `Api.AddLevels` for wards, `Api.GetLevel` to read levels. Only `CrdLink.cs` touches its types, in `NoInlining` methods called only when it's installed.
+- **Without Company R&D:** each item is a LethalLib shop item (`Items.RegisterShopItem`, with an INFO page), so the game's own `BUY`, sales and dropship handle it. `Terminal.TextPostProcess` (postfix) moves their lines out of the store's item list into a `COMPANY ARMOR:` section right after it, armor by tier, then the pieces.
 - **Who wears what:** the host decides every put-on (so two players can't put on the same item), keeps everyone's state by Steam id (player name on LAN) and saves it in the save file (`GameNetworkManager.SaveGameValues`, postfix). Each player's own game wears its armor down as hits land and tells the host. Messages use Netcode's named messages (no RPCs of our own).
 - **Blocking:** `PlayerControllerB.DamagePlayer` (prefix) lowers the damage on the hit player's own computer.
 - **Pieces:** the harness puts back `externalForceAutoFade` after `RadMechAI.Stomp`, `GiantKiwiAI.AnimationEventB`, `PumaAI.OnCollideWithPlayer`, `Landmine.SpawnExplosion` and `BushWolfEnemy.Update`; the boots skip `FlowerSnakeEnemy.StartLiftingClungPlayer` for you (Tulip Snakes lift you through your jetpack controls, which you then never get) and put back `externalForces` after `BushWolfEnemy.Update`; the gorget skips `CentipedeAI.OnCollideWithPlayer` for you; the web cutters skip `SandSpiderWebTrap.OnTriggerStay` for you and call `SandSpiderAI.BreakWebServerRpc` once.
@@ -47,7 +48,7 @@ One Company R&D project per monster that kills in one go: Bracken, Masked, Jeste
 - **Forest Keeper fumble:** `ForestGiantAI.GrabPlayerServerRpc` (prefix) on the grabbed player's computer; the fumble (the `EatPlayer` animation trigger with the game's timing, nobody held) plays on every computer.
 
 ## Settings
-Every number above, each tier, piece and ward on or off, ward levels and safe seconds, the boots' levels, the HUD line, and whether armor is drawn on players (`ShowArmorOnPlayers`). With LethalConfig installed they show in its menu.
+Every number above (prices are read at start), each tier, piece and ward on or off, ward levels and safe seconds, the boots' levels, the HUD line, and whether armor is drawn on players (`ShowArmorOnPlayers`). With LethalConfig installed they show in its menu.
 
 ## For other mods
 `CompanyArmorMod.Api`: the tiers, pieces and wards; what a player wears; events (put on, blocked, broken, a piece stopped something, a ward held); `AddTier` to add your own armor tier from your plugin's `Awake`. Best effort: documented, may change before 1.0.
@@ -55,9 +56,17 @@ Every number above, each tier, piece and ward on or off, ward levels and safe se
 ## Testing
 Debug builds carry a self-test (`SelfTest/`, never in a Release build; the packager decompiles the DLL and refuses test code). It runs in Modpack Builder's smoke test with the Core essentials and Blame Finder, on Experimentation.
 - **Solo** (`--armor-test`): every item and Company R&D project, research, putting on and swapping armor, hits blocked and wear, fall damage not blocked, breaking, the four pieces, every ward against its monster (spawned and its touch called as the game would; a kill let through is caught and counted, so each check can fail), the Forest Keeper fumble, saving, the HUD line, armor drawn on your body (shadow only), the item's tips gone after putting it on, dying with armor on.
+- **Solo without Company R&D** (same switch, a profile without it): one log warning; all twelve items in the game's store at their prices, rising by tier; the store page's own section, in order, below the game's items; INFO; BUY with the right charge, the dropship bringing it, putting the bought armor on and it blocking; wards at level 0 and a kill going through with armor on; the boots' one fumble.
 - **LAN** (two copies of the game on one PC, `--mb-lan-host` / `--mb-lan-join`): the host puts on leather and hands the joiner Kevlar and Weighted boots; each side checks the other's armor is drawn on their body, the host's record follows the joiner's wear, and broken Kevlar comes off the joiner's body while the boots stay.
 
-Not yet: a human two-player game.
+| Date | Run | Result |
+|---|---|---|
+| 2026-12-09 | 0.1.0 solo | 98 pass, 0 fail |
+| 2026-12-09 | 0.1.0 two copies over LAN | 20 pass, 0 fail |
+| 2026-12-09 | 0.2.0 solo without Company R&D (`MB-CAS` profile) | 31 pass, 0 fail |
+| 2026-12-09 | 0.2.0 solo with Company R&D | 98 pass, 0 fail |
+
+The LAN run wasn't repeated for 0.2.0: with Company R&D nothing on that path changed. Not yet: a human two-player game, or a LAN run without Company R&D.
 
 <details><summary>Test runs</summary>
 

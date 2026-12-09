@@ -88,7 +88,7 @@ namespace CompanyArmorMod
                 var sor = StartOfRound.Instance;
                 if (started || sor == null || sor.localPlayerController == null || !sor.shipHasLanded || RoundManager.Instance == null || !RoundManager.Instance.dungeonCompletedGenerating) return;
                 started = true;
-                StartCoroutine(Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : Run());
+                StartCoroutine(Has("--mb-lan-join") ? Joiner() : Has("--mb-lan-host") ? LanHost() : CrdLink.Present ? Run() : StoreRun());
             }
 
             static PlayerControllerB Me => StartOfRound.Instance.localPlayerController;
@@ -352,6 +352,144 @@ namespace CompanyArmorMod
                 yield return new WaitForSeconds(1.5f);
                 Check(Dress.PartsOn(Me) == 2, "lan joiner: only the boots drawn now", Dress.PartsOn(Me).ToString());
                 Fact($"lan joiner done: {passes} pass, {fails} fail");
+            }
+
+            /// <summary>Without Company R&amp;D (5hy): everything in the game's store from the start, in a section of its own; bought
+            /// through the game's own buy and dropship; wards do nothing; Weighted boots fumble a Forest Keeper once. Touches no
+            /// Company R&amp;D type (it isn't installed).</summary>
+            IEnumerator StoreRun()
+            {
+                Fact($"start without Company R&D: {Defs.Armor.Count} tiers, {Defs.Pieces.Count} pieces, {Defs.Wards.Count} wards");
+                yield return new WaitForSeconds(3f);
+                var term = Object.FindObjectOfType<Terminal>();
+                Check(term != null, "a terminal");
+                if (term == null) yield break;
+
+                // ---- one warning in the log ----
+                string log = "";
+                try { using (var f = new FileStream(Path.Combine(Paths.BepInExRootPath, "LogOutput.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) log = new StreamReader(f).ReadToEnd(); }
+                catch (Exception e) { Fact("log not read: " + e.Message); }
+                int warns = log.Split('\n').Count(l => l.Contains("Company R&D isn't installed"));
+                Check(warns == 1, "one log warning that Company R&D isn't installed", warns.ToString());
+
+                // ---- sold in the game's store, at their prices ----
+                foreach (var d in Defs.All)
+                {
+                    var it = term.buyableItemsList.FirstOrDefault(i => i != null && i.itemName == d.Name);
+                    Check(it != null && it.creditsWorth == d.BasePrice && it.spawnPrefab?.GetComponent<ArmorItem>()?.DefId == d.Id,
+                        $"{d.Name} in the store at ${d.BasePrice}", it == null ? "not in the store" : $"${it.creditsWorth}");
+                }
+                var prices = Defs.Armor.OrderBy(d => d.Tier).Select(d => d.BasePrice).ToList();
+                Check(prices.Zip(prices.Skip(1), (a, b) => b > a).All(x => x), "armor costs more each tier", string.Join(",", prices));
+
+                // ---- the store page: their own section after the game's items ----
+                var storeNode = term.terminalNodes.allKeywords.FirstOrDefault(k => k.word == "store")?.specialKeywordResult;
+                string page = storeNode == null ? null : term.TextPostProcess(storeNode.displayText, storeNode);
+                Fact("store page:\n" + page);
+                var lines = (page ?? "").Split('\n').ToList();
+                int head = lines.IndexOf(Items.Heading);
+                var order = Defs.Armor.OrderBy(d => d.Tier).Concat(Defs.Pieces).Select(d => lines.FindIndex(l => l.StartsWith("* " + d.Name + "  //  Price: $"))).ToList();
+                Check(head > 0, "the store page has a COMPANY ARMOR section");
+                Check(order.All(i => i > head) && order.Zip(order.Skip(1), (a, b) => b == a + 1).All(x => x) && order[0] == head + 1,
+                    "all twelve listed in it, weakest armor first, then the pieces, nothing else between", string.Join(",", order));
+                int shovel = lines.FindIndex(l => l.StartsWith("* Shovel  //"));
+                Check(shovel > 0 && shovel < head, "the game's own items stay above it", $"shovel {shovel}, heading {head}");
+                // as a player does: walk up and use the terminal (the game moves you and your camera), then type STORE
+                Me.TeleportPlayer(term.terminalTrigger.transform.position + Vector3.up * 0.1f);
+                yield return new WaitForSeconds(0.5f);
+                try { term.terminalTrigger.Interact(Me.transform); }
+                catch (Exception e) { Fact("terminal not opened for the picture: " + e.Message); }
+                yield return new WaitForSeconds(2.5f);
+                try { term.LoadNewNode(storeNode); }
+                catch (Exception e) { Fact("store page not loaded: " + e.Message); }
+                yield return new WaitForSeconds(2f);
+                yield return Picture("store-top");
+                foreach (var v in new[] { 0.6f, 0.45f, 0.3f })
+                {
+                    try { term.scrollBarVertical.value = v; } catch { }
+                    yield return new WaitForSeconds(0.5f);
+                    yield return Picture("store-armor-" + (int)(v * 100));
+                }
+                try { term.scrollBarVertical.value = 0f; } catch { }
+                yield return new WaitForSeconds(0.5f);
+                yield return Picture("store-section");
+                try { term.QuitTerminal(); } catch (Exception e) { Fact("terminal not closed: " + e.Message); }
+                yield return new WaitForSeconds(1f);
+
+                // ---- info and buying: the game's own words and dropship ----
+                var info = term.terminalNodes.allKeywords.FirstOrDefault(k => k.word == "info")?.compatibleNouns?.FirstOrDefault(c => c.noun.word.StartsWith("leather"))?.result;
+                Check(info != null && info.displayText.Contains(Defs.TierOf(1).Effect), "INFO LEATHER tells what it does", info?.displayText);
+                var buy1 = term.terminalNodes.allKeywords.FirstOrDefault(k => k.word == "buy")?.compatibleNouns?.FirstOrDefault(c => c.noun.word.StartsWith("leather"))?.result;
+                var buy2 = buy1?.terminalOptions?.FirstOrDefault(o => o.noun.word == "confirm")?.result;
+                Check(buy2 != null && buy2.buyItemIndex >= 0 && term.buyableItemsList[buy2.buyItemIndex].itemName == "Leather armor", "BUY LEATHER orders leather armor");
+                if (buy2 != null)
+                {
+                    term.groupCredits = 1000;
+                    term.playerDefinedAmount = 1;
+                    term.LoadNewNodeIfAffordable(buy2);
+                    int paid = 1000 - term.groupCredits;
+                    int sale = term.itemSalesPercentages[buy2.buyItemIndex];
+                    Check(paid == (int)(Defs.TierOf(1).BasePrice * (sale / 100f)), "it charged the store price", $"paid {paid}, sale {sale}%");
+                    Fact($"ordered: {term.orderedItemsFromTerminal.Count}");
+                    var before = Object.FindObjectsOfType<ArmorItem>().ToList();
+                    float t0 = Time.time;
+                    ArmorItem came = null;
+                    var ship = Object.FindObjectOfType<ItemDropship>();
+                    bool opened = false;
+                    while (Time.time - t0 < 120f && came == null)
+                    {
+                        // the dropship lands, then waits for someone to open it (as a player would: the test opens it)
+                        if (!opened && ship != null && ship.shipLanded && !ship.shipDoorsOpened) { opened = true; Fact($"dropship landed after {Time.time - t0:0}s; opening it"); ship.TryOpeningShip(); }
+                        came = Object.FindObjectsOfType<ArmorItem>().FirstOrDefault(a => !before.Contains(a) && a.DefId == Defs.TierOf(1).Id);
+                        yield return new WaitForSeconds(0.5f);
+                    }
+                    Check(came != null, "the dropship brought it", $"{Time.time - t0:0}s");
+                    if (came != null)
+                    {
+                        yield return new WaitForSeconds(4f);
+                        Me.inTerminalMenu = false;
+                        yield return Grab(came);
+                        came.ItemActivate(true, true);
+                        yield return new WaitForSeconds(1f);
+                        Check(Worn.Me.Tier == 1 && Worn.Me.Wear == Defs.TierOf(1).MaxWear, "the bought leather put on, as new", Worn.Describe(Worn.Me));
+                        Wear(0, 0, Piece.None);
+                        int b20 = Hit(20);
+                        Wear(1, Defs.TierOf(1).MaxWear, Piece.None);
+                        int a20 = Hit(20);
+                        Check(a20 < b20, "and it blocks part of a hit", $"{b20} -> {a20}");
+                    }
+                }
+
+                // ---- wards do nothing; Weighted boots fumble once ----
+                var ward = Defs.Wards[0];
+                Check(CrdLink.Level(ward.Id) == 0, "wards at level 0 (Company R&D research only)");
+                int bootsLevel = CrdLink.Level(Defs.PieceOf(Piece.Boots).Id);
+                Check(bootsLevel == 1, "Weighted boots count as level 1", bootsLevel.ToString());
+                yield return Outside();
+                {
+                    Wards.ResetDay();
+                    var e = Spawn(ward.EnemyClass);
+                    if (e != null) yield return Settle(e);
+                    if (e == null) Check(false, $"{ward.Monster}: spawn one");
+                    else
+                    {
+                        Wear(4, 140, Piece.None);
+                        attempts = kills = 0; catching = true;
+                        Ready(e);
+                        e.OnCollideWithPlayer(MeCollider);
+                        Check(attempts + kills == 1 && Wards.UsedToday(ward.Id) == 0, $"{ward.Monster}: with armor on, the kill goes through (no ward)", $"attempts {attempts}, kills {kills}");
+                        catching = false;
+                        if (Me.inAnimationWithEnemy == e) Me.inAnimationWithEnemy = null;
+                        Remove(e);
+                        Me.health = 100;
+                        yield return new WaitForSeconds(0.8f);
+                    }
+                }
+                yield return Keeper(bootsLevel);
+
+                Wear(0, 0, Piece.None);
+                Fact($"done: {passes} passed, {fails} failed");
+                File.WriteAllText(Path.Combine(Paths.BepInExRootPath, "armor-selftest.txt"), $"passed {passes}\nfailed {fails}\n");
             }
 
             IEnumerator Run()

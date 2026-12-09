@@ -48,7 +48,7 @@ namespace CompanyArmorMod
                 Items = items ?? new string[0], Tags = tags ?? new string[0],
                 Effect = $"Worn armor: blocks {blockPercent}% of every hit until it has blocked {durability} damage.",
             };
-            if (!CompanyRnD.Api.AddItemGear(id, name, d2.Effect, d2.Tags, d2.Items, name, d2.DefaultPrice, top?.Id)) return false;
+            if (!CrdLink.AddTier(d2, top?.Id)) return false;
             Defs.Armor.Add(d2);
             Plugin.Log.LogInfo($"Another mod added an armor tier: {name} ({id})");
             return true;

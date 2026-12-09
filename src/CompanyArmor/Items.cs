@@ -94,9 +94,57 @@ namespace CompanyArmorMod
                 if (r is MeshRenderer || r is SkinnedMeshRenderer) r.sharedMaterials = r.sharedMaterials.Select(m => Tint(m, d.Tint)).ToArray();
 
             go.AddComponent<Findable>();
-            LethalLib.Modules.Items.RegisterItem(item);
+            if (!CrdLink.Present && d.Enabled) LethalLib.Modules.Items.RegisterShopItem(item, null, null, InfoNode(d), d.BasePrice);
+            else LethalLib.Modules.Items.RegisterItem(item);
             d.Item = item; d.Prefab = go;
             Plugin.Log.LogInfo($"Made {d.Name} from the vanilla {d.Look}.");
+        }
+
+        // ---------------- without Company R&D: the game's store (5hy) ----------------
+        // Her words (2026-12-09): "without it you can just buy the armor from the store (their own section, all available from
+        // the beginning, scaled cost)". LethalLib sells them as the game's own items (buy, info, dropship, sales); the store page
+        // moves their lines out of the items list into a section of their own, strongest armor last, then the pieces.
+
+        static TerminalNode InfoNode(ArmorDef d)
+        {
+            var n = ScriptableObject.CreateInstance<TerminalNode>();
+            n.name = "CompanyArmor_" + d.Id.Replace(Defs.Ns, "") + "Info";
+            n.displayText = $"{d.Name.ToUpperInvariant()}\n\n{d.Effect}\n\n"
+                + "Hold it and press [LMB] to put it on.\n\n";
+            n.clearPreviousText = true; n.maxCharactersToType = 25;
+            return n;
+        }
+
+        internal const string Heading = "COMPANY ARMOR:";
+
+        /// <summary>The store page with our lines in a section of their own, right after the game's items.</summary>
+        internal static string Section(string page)
+        {
+            if (CrdLink.Present || page == null) return page;
+            var mine = Defs.Armor.OrderBy(d => d.Tier).Concat(Defs.Pieces).Where(d => d.Enabled).Select(d => d.Name).ToList();
+            var lines = page.Split('\n').ToList();
+            var ours = new Dictionary<string, string>();
+            int at = -1;
+            for (int i = lines.Count - 1; i >= 0; i--)
+            {
+                var l = lines[i];
+                var name = mine.FirstOrDefault(m => l.StartsWith("* " + m + "  //  Price: $"));
+                if (name == null || ours.ContainsKey(name)) continue;
+                ours[name] = l; lines.RemoveAt(i); at = i;
+            }
+            if (ours.Count == 0) return page;
+            var add = new List<string> { "", Heading };
+            add.AddRange(mine.Where(ours.ContainsKey).Select(m => ours[m]));
+            lines.InsertRange(at, add);
+            return string.Join("\n", lines);
+        }
+
+        [HarmonyPatch(typeof(Terminal), "TextPostProcess")]
+        [HarmonyPostfix]
+        static void StorePage(ref string __result)
+        {
+            try { __result = Section(__result); }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't give the armor its own section on the store page: " + e.Message); }
         }
 
         static readonly Dictionary<(Material, Color), Material> tinted = new Dictionary<(Material, Color), Material>();
