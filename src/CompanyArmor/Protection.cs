@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using GameNetcodeStuff;
+using HarmonyLib;
+using UnityEngine;
+
+namespace CompanyArmorMod
+{
+    /// <summary>What worn armor and pieces do to the local player. Every hit goes through the game's DamagePlayer on the
+    /// hit player's own computer, so everything here runs there.</summary>
+    [HarmonyPatch]
+    internal static class Protection
+    {
+        static PlayerControllerB Local => StartOfRound.Instance?.localPlayerController;
+
+        /// <summary>Not for armor: falling (Featherfall's job), drowning and choking, being left behind.</summary>
+        static bool Blockable(bool fallDamage, CauseOfDeath cause) =>
+            !fallDamage && cause != CauseOfDeath.Gravity && cause != CauseOfDeath.Drowning && cause != CauseOfDeath.Suffocation && cause != CauseOfDeath.Abandoned;
+
+        /// <summary>Armor blocks its share of the hit, and wears down by what it blocked.</summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(PlayerControllerB), nameof(PlayerControllerB.DamagePlayer))]
+        [HarmonyPriority(Priority.High)]
+        static void Block(PlayerControllerB __instance, ref int damageNumber, bool fallDamage, CauseOfDeath causeOfDeath)
+        {
+            if (!Plugin.On || damageNumber <= 0 || __instance != Local || !__instance.IsOwner || __instance.isPlayerDead) return;
+            var a = Worn.MyArmor;
+            if (a == null || !Blockable(fallDamage, causeOfDeath)) return;
+            int blocked = Mathf.Min(Mathf.RoundToInt(damageNumber * a.BlockShare), Worn.Me.Wear);
+            if (blocked <= 0) return;
+            int was = damageNumber;
+            damageNumber -= blocked;
+            Worn.WearDown(blocked);
+            Api.RaiseBlocked(__instance, a, was, blocked);
+            Hud.Blocked(blocked);
+        }
+
+        // ---------------- Bracing harness: no knockback ----------------
+        static Vector3 fadeBefore, forcesBefore; // before the monster's code ran
+        static void Remember() { var me = Local; if (me != null) { fadeBefore = me.externalForceAutoFade; forcesBefore = me.externalForces; } }
+        static void UndoKnock() { var me = Local; if (me != null && Worn.Has(Piece.Harness) && !me.isPlayerDead) me.externalForceAutoFade = fadeBefore; }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(RadMechAI), "Stomp")] static void StompPre() => Remember();
+        [HarmonyPostfix, HarmonyPatch(typeof(RadMechAI), "Stomp")] static void StompPost() => UndoKnock();
+        [HarmonyPrefix, HarmonyPatch(typeof(GiantKiwiAI), nameof(GiantKiwiAI.AnimationEventB))] static void KiwiPre() => Remember();
+        [HarmonyPostfix, HarmonyPatch(typeof(GiantKiwiAI), nameof(GiantKiwiAI.AnimationEventB))] static void KiwiPost() => UndoKnock();
+        [HarmonyPrefix, HarmonyPatch(typeof(PumaAI), nameof(PumaAI.OnCollideWithPlayer))] static void PumaPre() => Remember();
+        [HarmonyPostfix, HarmonyPatch(typeof(PumaAI), nameof(PumaAI.OnCollideWithPlayer))] static void PumaPost() => UndoKnock();
+        [HarmonyPrefix, HarmonyPatch(typeof(Landmine), nameof(Landmine.SpawnExplosion))] static void MinePre() => Remember();
+        [HarmonyPostfix, HarmonyPatch(typeof(Landmine), nameof(Landmine.SpawnExplosion))] static void MinePost() => UndoKnock();
+
+        /// <summary>The Kidnapper Fox: its fling is knockback (harness); its pull is being dragged (boots).</summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(BushWolfEnemy), nameof(BushWolfEnemy.Update))] static void FoxPre() => Remember();
+        [HarmonyPostfix, HarmonyPatch(typeof(BushWolfEnemy), nameof(BushWolfEnemy.Update))]
+        static void FoxPost(BushWolfEnemy __instance)
+        {
+            var me = Local;
+            if (me == null || me.isPlayerDead || __instance.targetPlayer != me) return;
+            UndoKnock();
+            if (Worn.Has(Piece.Boots)) me.externalForces = forcesBefore;
+        }
+
+        // ---------------- Weighted boots: not lifted ----------------
+        /// <summary>Tulip Snakes lift you by taking over your jetpack controls (their force only counts while those are on):
+        /// with the boots they never get them. They still cling.</summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(FlowerSnakeEnemy), "StartLiftingClungPlayer")]
+        static bool Snake(FlowerSnakeEnemy __instance)
+        {
+            var me = Local;
+            if (me == null || __instance.clingingToPlayer != me || !Worn.Has(Piece.Boots)) return true;
+            Api.RaiseStopped(me, Piece.Boots, "Tulip Snake");
+            return false;
+        }
+
+        // ---------------- Gorget: no Snare Flea on your head ----------------
+        static float fleaTipAt;
+        [HarmonyPrefix, HarmonyPatch(typeof(CentipedeAI), nameof(CentipedeAI.OnCollideWithPlayer))]
+        static bool Flea(CentipedeAI __instance, Collider other)
+        {
+            var me = Local;
+            if (me == null || !Worn.Has(Piece.Gorget) || other == null || other.GetComponent<PlayerControllerB>() != me) return true;
+            if (__instance.currentBehaviourStateIndex == 2 && __instance.clingingToPlayer == null && Time.time > fleaTipAt)
+            {
+                fleaTipAt = Time.time + 6f;
+                Hud.Tip("Your gorget kept the Snare Flea off your head.");
+                Api.RaiseStopped(me, Piece.Gorget, "Snare Flea");
+            }
+            return false;
+        }
+
+        // ---------------- Web cutters: webs don't hold you ----------------
+        static readonly HashSet<int> cut = new HashSet<int>();
+        [HarmonyPrefix, HarmonyPatch(typeof(SandSpiderWebTrap), "OnTriggerStay")]
+        static bool Web(SandSpiderWebTrap __instance, Collider other)
+        {
+            var me = Local;
+            if (me == null || !Worn.Has(Piece.WebCutters) || other == null || other.GetComponent<PlayerControllerB>() != me) return true;
+            if (__instance.mainScript != null && cut.Add(__instance.GetInstanceID()))
+            {
+                __instance.mainScript.BreakWebServerRpc(__instance.trapID, (int)me.playerClientId); // cut, as if hit with a shovel
+                Api.RaiseStopped(me, Piece.WebCutters, "Bunker Spider web");
+            }
+            return false;
+        }
+    }
+}

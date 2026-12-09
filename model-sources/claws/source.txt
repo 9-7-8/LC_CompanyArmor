@@ -1,0 +1,9 @@
+for: Web cutters (one per hand bone)
+file: claws.glb (Sketchfab download, untouched)
+model: Claws
+url: https://sketchfab.com/3d-models/dbd24958bd0245d1955f0f8abb1abba8
+author: otosakanum2 (@dorbekdaw)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 36888
+credit: "Claws" (https://sketchfab.com/3d-models/dbd24958bd0245d1955f0f8abb1abba8) by otosakanum2 is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).

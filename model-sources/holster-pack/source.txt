@@ -1,0 +1,9 @@
+for: spare vests and straps (split apart)
+file: vest_armor_holster_lowpoly_gameready_pack.glb (Sketchfab download, untouched)
+model: Vest Armor Holster LowPoly GameReady Pack
+url: https://sketchfab.com/3d-models/7c41d35e505c4057abe60f89537408bd
+author: 00amza (@00amza)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 18196
+credit: "Vest Armor Holster LowPoly GameReady Pack" (https://sketchfab.com/3d-models/7c41d35e505c4057abe60f89537408bd) by 00amza is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).

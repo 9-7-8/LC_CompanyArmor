@@ -1,0 +1,10 @@
+for: Weighted boots (one per foot bone; cleaned up, decimated)
+file: metallic_articulated_boots.glb (Sketchfab download, untouched)
+model: Metallic Articulated Boots
+url: https://sketchfab.com/3d-models/50c86db635ff4d95bdc9c3db193191e8
+author: Nicko G. (@nickogibson)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 90224
+credit: "Metallic Articulated Boots" (https://sketchfab.com/3d-models/50c86db635ff4d95bdc9c3db193191e8) by Nicko G. is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).
+note: AI-generated model, per its Sketchfab page (tag createdwithai).

@@ -1,0 +1,9 @@
+for: tiers 1-2 (leather brown, kevlar black); logo removed
+file: melange-tactical-vest.zip (Sketchfab download, untouched)
+model: Melange Tactical Vest
+url: https://sketchfab.com/3d-models/2332ab09a90b4d0391447991be9e21eb
+author: Iam_thearchitect (@arcoma330)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 3724
+credit: "Melange Tactical Vest" (https://sketchfab.com/3d-models/2332ab09a90b4d0391447991be9e21eb) by Iam_thearchitect is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).

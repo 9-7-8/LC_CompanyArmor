@@ -1,0 +1,10 @@
+for: plate tiers (recoloured)
+file: avacynian_knight_armor.glb (Sketchfab download, untouched)
+model: Avacynian Knight Armor
+url: https://sketchfab.com/3d-models/d6cc1b40412c4eb9bcf61e6accfbc89b
+author: shaundrodgers (@shaundrodgers)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 9352
+credit: "Avacynian Knight Armor" (https://sketchfab.com/3d-models/d6cc1b40412c4eb9bcf61e6accfbc89b) by shaundrodgers is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).
+note: Fan art inspired by Magic: the Gathering (Wizards of the Coast Fan Content Policy: free, not endorsed by Wizards).

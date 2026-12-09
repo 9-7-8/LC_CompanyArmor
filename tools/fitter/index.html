@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Armor fitter</title>
+<!-- House style (SmallPages theme): OLED black, Lexend Deca, orange glow, square corners. -->
+<style>
+:root{--bg:#000;--fg:#f2e9dc;--muted:#9a9188;--line:#3a2a18;--accent:#ff9a3c;--glow:0 0 8px rgba(255,154,60,.45)}
+*{box-sizing:border-box;border-radius:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.4 "Lexend Deca",system-ui,sans-serif;overflow:hidden}
+#app{display:flex;height:100%}
+#view{flex:1;position:relative;min-width:0}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+#panel{width:330px;max-width:45vw;overflow:auto;border-left:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:12px}
+@media (max-width:760px){#app{flex-direction:column}#panel{width:100%;max-width:none;height:46%;border-left:0;border-top:1px solid var(--line)}#view{height:54%;flex:none}}
+h1{font-size:1.05rem;margin:0;color:var(--accent);text-shadow:var(--glow)}
+label{display:grid;gap:4px;color:var(--muted);font-size:.85rem}
+select,input,button{font:inherit;color:var(--fg);background:#0d0a07;border:1px solid var(--line);padding:6px 8px}
+button{cursor:pointer}button:hover,button.on{border-color:var(--accent);box-shadow:var(--glow)}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row>*{flex:1}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.grid3 input{width:100%}
+.sec{border:1px solid var(--line);padding:8px;display:grid;gap:8px}
+.sec b{color:var(--accent);font-weight:500}
+#status{color:var(--muted);font-size:.85rem;min-height:1.2em}
+.save{background:#2a1405;border-color:var(--accent)}
+.small{font-size:.8rem;color:var(--muted)}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.164.1/build/three.module.js","three/addons/":"https://unpkg.com/three@0.164.1/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="app">
+  <div id="view"></div>
+  <div id="panel">
+    <h1>Armor fitter</h1>
+    <label>Piece<select id="shape"></select></label>
+    <div class="row" id="sides"></div>
+    <div class="row">
+      <button data-mode="translate" class="on">Move</button><button data-mode="rotate">Turn</button><button data-mode="scale">Size</button>
+    </div>
+    <div class="sec"><b>Place (cm)</b><div class="grid3"><input id="px" type="number" step="0.5" title="right"><input id="py" type="number" step="0.5" title="up"><input id="pz" type="number" step="0.5" title="forward"></div>
+      <div class="small">right · up · forward</div></div>
+    <div class="sec"><b>Turn (degrees)</b><div class="grid3"><input id="rx" type="number" step="1" title="tip forward/back"><input id="ry" type="number" step="1" title="turn left/right"><input id="rz" type="number" step="1" title="lean sideways"></div>
+      <div class="small">tip · turn · lean</div></div>
+    <div class="sec"><b>Size (%)</b><label>All<input id="su" type="number" step="1"></label>
+      <div class="grid3"><input id="sx" type="number" step="1" title="width"><input id="sy" type="number" step="1" title="height"><input id="sz" type="number" step="1" title="depth"></div>
+      <div class="small">width · height · depth</div></div>
+    <div class="row"><button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Y or Ctrl+Shift+Z">Redo</button></div>
+    <label class="row" style="display:flex;align-items:center;gap:8px;color:var(--fg)"><input id="boxon" type="checkbox" checked style="flex:none"> Scaling box (drag a face to stretch, a corner to resize evenly)</label>
+    <div class="row"><button id="mirror" title="Make the other side the mirror image of this one">Copy to other side</button></div>
+    <div class="row"><button id="reset">Undo this piece's changes</button></div>
+    <label class="row" style="display:flex;align-items:center;gap:8px;color:var(--fg)"><input id="others" type="checkbox" style="flex:none"> Show the other pieces too</label>
+    <div class="row"><button id="save" class="save">Save all</button></div>
+    <div id="status"></div>
+    <div class="small">Drag on the body to look around; drag the handles to fit. Saves keep every earlier version on the server.</div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
+
+const $ = id => document.getElementById(id);
+const status = t => $("status").textContent = t;
+
+// Unity (left-handed: x right, y up, z forward) <-> three (right-handed): z flips.
+const toThreeP = p => new THREE.Vector3(p[0], p[1], -p[2]);
+const toThreeQ = q => new THREE.Quaternion(-q[0], -q[1], q[2], q[3]);
+const toUnityP = v => [v.x, v.y, -v.z];
+const toUnityQ = q => [-q.x, -q.y, q.z, q.w];
+
+async function getMesh(url) {
+  const b = await (await fetch(url)).arrayBuffer(), d = new DataView(b);
+  const nv = d.getInt32(4, true), nt = d.getInt32(8, true);
+  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+  let o = 12;
+  for (let i = 0; i < nv; i++) {
+    const f = k => d.getFloat32(o + 4 * k, true);
+    pos.set([f(0), f(1), -f(2)], i * 3); nrm.set([f(3), f(4), -f(5)], i * 3); uv.set([f(6), f(7)], i * 2); o += 32;
+  }
+  const idx = new Uint32Array(nt * 3);
+  for (let i = 0; i < nt; i++) {   // the z flip mirrors, so each triangle's order is reversed
+    const a = d.getInt32(o, true), b2 = d.getInt32(o + 4, true), c = d.getInt32(o + 8, true); o += 12;
+    idx.set([a, c, b2], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
+// the mod's recolour (Look.Recolour): shades of one colour
+async function getTexture(url, colour) {
+  const img = new Image(); img.src = url; await img.decode();
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+  if (colour) {
+    const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const l = (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255, k = 0.3 + 1.1 * l;
+      p[i] = Math.min(255, colour[0] * k * 255); p[i + 1] = Math.min(255, colour[1] * k * 255); p[i + 2] = Math.min(255, colour[2] * k * 255);
+    }
+    x.putImageData(d, 0, 0);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+// ---- scene ----
+const view = $("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0b0d);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.02, 50);
+camera.position.set(0.9, 1.1, -2.2);   // in front of the body (Unity forward = three -z)
+scene.add(new THREE.HemisphereLight(0xffffff, 0x332211, 1.6));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1, 2, -2); scene.add(key);
+const back = new THREE.DirectionalLight(0xffeedd, 1.0); back.position.set(-1, 1.5, 2); scene.add(back);
+const grid = new THREE.GridHelper(2, 20, 0x553311, 0x221408); scene.add(grid);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(0, 0.75, 0); orbit.update();
+const gizmo = new TransformControls(camera, renderer.domElement);
+gizmo.setSpace("local");
+gizmo.addEventListener("mouseDown", () => remember());
+gizmo.addEventListener("dragging-changed", e => { orbit.enabled = !e.value; if (!e.value) { changed(); } });
+gizmo.addEventListener("objectChange", () => showNumbers());
+scene.add(gizmo);
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+
+// ---- data ----
+const data = await (await fetch("data/fitdata.json")).json();
+const saved = await (await fetch("api/fits")).json();
+const bodyGroup = new THREE.Group(); scene.add(bodyGroup);
+for (const p of data.body) {
+  if (p.renderer.startsWith("Quad_FixFog")) continue;
+  const g = await getMesh("data/" + p.file + ".mesh");
+  const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.05, side: THREE.DoubleSide });
+  if (p.texture) mat.map = await getTexture("data/" + p.texture); else mat.color.setRGB(...p.color);
+  bodyGroup.add(new THREE.Mesh(g, mat));
+}
+
+// each shape: its parts (one, or left and right), each an Object3D in the body's frame
+const shapes = {};
+const meshCache = {};
+for (const [id, s] of Object.entries(data.shapes)) {
+  const geo = meshCache[s.file] ??= await getMesh("data/" + s.file + ".mesh");
+  const tex = await getTexture("data/" + s.file + ".png", s.colour);
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
+  const start = (saved && saved[id]) ? saved[id] : s.parts;   // her last save, else the mod's automatic fit
+  const parts = start.map((p, i) => {
+    const o = new THREE.Mesh(geo, mat);
+    o.userData = { bone: p.bone, side: s.parts.length > 1 ? (i === 0 ? "left" : "right") : "" };
+    o.position.copy(toThreeP(p.p)); o.quaternion.copy(toThreeQ(p.r)); o.scale.set(p.s[0], p.s[1], p.s[2]);
+    o.visible = false; scene.add(o);
+    return o;
+  });
+  shapes[id] = { def: s, parts, auto: s.parts };
+  const opt = document.createElement("option"); opt.value = id; opt.textContent = id.replace("companyarmor.", ""); $("shape").appendChild(opt);
+}
+
+let cur = null, part = 0;
+function pick(id, i = 0) {
+  cur = id; part = i;
+  for (const [k, s] of Object.entries(shapes)) for (const o of s.parts) o.visible = (k === id) || $("others").checked;
+  const s = shapes[id];
+  $("sides").innerHTML = "";
+  if (s.parts.length > 1) s.parts.forEach((o, j) => {
+    const b = document.createElement("button"); b.textContent = o.userData.side; b.className = j === part ? "on" : "";
+    b.onclick = () => pick(id, j); $("sides").appendChild(b);
+  });
+  $("mirror").disabled = s.parts.length < 2;
+  gizmo.attach(s.parts[part]);
+  showNumbers();
+}
+$("shape").onchange = e => pick(e.target.value);
+$("others").onchange = () => pick(cur, part);
+document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+  gizmo.setMode(b.dataset.mode);
+  document.querySelectorAll("[data-mode]").forEach(x => x.classList.toggle("on", x === b));
+});
+
+const r1 = x => Math.round(x * 10) / 10;
+function showNumbers() {
+  const o = shapes[cur].parts[part];
+  const p = toUnityP(o.position);
+  $("px").value = r1(p[0] * 100); $("py").value = r1(p[1] * 100); $("pz").value = r1(p[2] * 100);
+  const e = new THREE.Euler().setFromQuaternion(o.quaternion, "YXZ");
+  $("rx").value = r1(THREE.MathUtils.radToDeg(-e.x)); $("ry").value = r1(THREE.MathUtils.radToDeg(-e.y)); $("rz").value = r1(THREE.MathUtils.radToDeg(e.z));
+  const sx = Math.abs(o.scale.x);
+  $("sx").value = r1(sx * 100); $("sy").value = r1(o.scale.y * 100); $("sz").value = r1(o.scale.z * 100);
+  $("su").value = r1(((sx + o.scale.y + o.scale.z) / 3) * 100);
+}
+function fromNumbers(ev) {
+  const o = shapes[cur].parts[part], n = id => parseFloat($(id).value) || 0;
+  o.position.copy(toThreeP([n("px") / 100, n("py") / 100, n("pz") / 100]));
+  o.quaternion.setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(-n("rx")), THREE.MathUtils.degToRad(-n("ry")), THREE.MathUtils.degToRad(n("rz")), "YXZ"));
+  const sign = Math.sign(o.scale.x) || 1;
+  if (ev && ev.target.id === "su") {
+    const now = (Math.abs(o.scale.x) + o.scale.y + o.scale.z) / 3, k = (n("su") / 100) / now;
+    o.scale.multiplyScalar(k);
+  } else o.scale.set(sign * n("sx") / 100, n("sy") / 100, n("sz") / 100);
+  showNumbers(); changed();
+}
+["px", "py", "pz", "rx", "ry", "rz", "sx", "sy", "sz", "su"].forEach(id => $(id).addEventListener("change", e => { remember(); fromNumbers(e); }));
+
+// ---- undo / redo: a snapshot of every part before each change ----
+const undoStack = [], redoStack = [];
+function snapshot() {
+  return { cur, part, parts: Object.values(shapes).flatMap(s => s.parts).map(o => [o.position.clone(), o.quaternion.clone(), o.scale.clone()]) };
+}
+function restore(snap) {
+  Object.values(shapes).flatMap(s => s.parts).forEach((o, i) => { const [p, q, sc] = snap.parts[i]; o.position.copy(p); o.quaternion.copy(q); o.scale.copy(sc); });
+  pick(snap.cur, snap.part); changed();
+}
+function remember() { undoStack.push(snapshot()); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; }
+function undo() { if (!undoStack.length) return status("Nothing to undo."); redoStack.push(snapshot()); restore(undoStack.pop()); status("Undone."); }
+function redo() { if (!redoStack.length) return status("Nothing to redo."); undoStack.push(snapshot()); restore(redoStack.pop()); status("Redone."); }
+$("undo").onclick = undo; $("redo").onclick = redo;
+addEventListener("keydown", e => {
+  if (!(e.ctrlKey || e.metaKey) || e.target.tagName === "INPUT" && e.target.type === "number") return;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+  else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
+});
+
+// ---- scaling box: the piece's own box, a handle on each face (stretch one way) and corner (resize evenly);
+//      the opposite face or corner stays put ----
+const boxLines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
+  new THREE.LineBasicMaterial({ color: 0xff9a3c, depthTest: false, transparent: true }));
+boxLines.renderOrder = 998; scene.add(boxLines);
+const handles = [];
+const handleGeo = new THREE.BoxGeometry(1, 1, 1);
+for (const [x, y, z] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],
+  [1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1]]) {
+  const corner = x && y && z;
+  const h = new THREE.Mesh(handleGeo, new THREE.MeshBasicMaterial({ color: corner ? 0xffffff : 0xff9a3c, depthTest: false, transparent: true }));
+  h.renderOrder = 999; h.userData = { dir: new THREE.Vector3(x, y, z), corner }; scene.add(h); handles.push(h);
+}
+function boxOf(o) { o.geometry.computeBoundingBox(); return o.geometry.boundingBox; }
+function localPoint(o, dir) {   // a point on the piece's box, in its own frame: centre + dir * half size
+  const b = boxOf(o), c = b.getCenter(new THREE.Vector3()), h = b.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  return c.add(new THREE.Vector3(dir.x * h.x, dir.y * h.y, dir.z * h.z));
+}
+function placeBox() {
+  const on = $("boxon").checked && cur;
+  boxLines.visible = !!on; handles.forEach(h => h.visible = !!on);
+  if (!on) return;
+  const o = shapes[cur].parts[part]; o.updateMatrixWorld();
+  const b = boxOf(o), size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  boxLines.matrixAutoUpdate = false;
+  boxLines.matrix.copy(o.matrixWorld).multiply(new THREE.Matrix4().compose(c, new THREE.Quaternion(), size));
+  for (const h of handles) {
+    h.position.copy(o.localToWorld(localPoint(o, h.userData.dir)));
+    const d = h.position.distanceTo(camera.position) * 0.012;   // same size on screen
+    h.scale.setScalar(h.userData.corner ? d * 0.9 : d);
+    h.quaternion.copy(o.getWorldQuaternion(new THREE.Quaternion()));
+  }
+}
+$("boxon").onchange = placeBox;
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let drag = null;
+function pointer(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+}
+// where the mouse ray passes closest to the line through p along d: distance along d
+function along(p, d) {
+  const w0 = ray.ray.origin.clone().sub(p), b = ray.ray.direction.dot(d), dd = ray.ray.direction.dot(w0), e = d.dot(w0);
+  const den = 1 - b * b; if (Math.abs(den) < 1e-6) return null;
+  return (e - b * dd) / den;
+}
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (!boxLines.visible || gizmo.dragging) return;
+  pointer(e);
+  const hit = ray.intersectObjects(handles.filter(h => h.visible))[0];
+  if (!hit) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const o = shapes[cur].parts[part], h = hit.object;
+  remember();
+  const opp = localPoint(o, h.userData.dir.clone().negate());          // stays put
+  const start = h.position.clone(), anchor = o.localToWorld(opp.clone());
+  const d = start.clone().sub(anchor).normalize();
+  drag = { o, h, opp, anchor, d, len: start.distanceTo(anchor), t0: along(start, d) ?? 0, s0: o.scale.clone() };
+  orbit.enabled = false; gizmo.enabled = false;
+  renderer.domElement.setPointerCapture(e.pointerId);
+}, true);
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!drag) return;
+  pointer(e);
+  const t = along(drag.h.position, drag.d); if (t == null) return;
+  const { o, h, s0, len } = drag;
+  const k = Math.max(0.05, (len + (t - drag.t0)) / len);
+  if (h.userData.corner) o.scale.copy(s0).multiplyScalar(k);
+  else { const a = Math.abs(h.userData.dir.x) ? "x" : Math.abs(h.userData.dir.y) ? "y" : "z"; o.scale.copy(s0); o.scale[a] = s0[a] * k; }
+  o.updateMatrixWorld();
+  o.position.add(drag.anchor.clone().sub(o.localToWorld(drag.opp.clone())));   // keep the opposite side where it was
+  showNumbers();
+});
+renderer.domElement.addEventListener("pointerup", () => {
+  if (!drag) return;
+  drag = null; orbit.enabled = true; gizmo.enabled = true; changed();
+});
+
+// the other side becomes this side's mirror image: M_other = Rx * M_this (Rx flips right/left)
+$("mirror").onclick = () => {
+  const s = shapes[cur]; if (s.parts.length < 2) return;
+  remember();
+  const a = s.parts[part], b = s.parts[1 - part];
+  a.updateMatrix();
+  const rx = new THREE.Matrix4().makeScale(-1, 1, 1);
+  const m = rx.multiply(a.matrix);
+  m.decompose(b.position, b.quaternion, b.scale);
+  changed(); status("Copied to the " + b.userData.side + " side.");
+};
+$("reset").onclick = () => {
+  remember();
+  const s = shapes[cur];
+  s.def.parts.forEach((p, i) => { const o = s.parts[i]; o.position.copy(toThreeP(p.p)); o.quaternion.copy(toThreeQ(p.r)); o.scale.set(...p.s); });
+  showNumbers(); changed(); status("Back to where the mod puts it on its own.");
+};
+
+let dirty = false;
+function changed() { dirty = true; status("Not saved yet."); }
+addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+// save: each part in its bone's own frame (what the mod reads), plus the body-frame values for reopening here
+$("save").onclick = async () => {
+  const edit = {}, lines = ["# Company Armor fits, saved by the armor fitter " + new Date().toISOString().slice(0, 16).replace("T", " "),
+    "# id|bone|position|rotation (x y z w)|scale, in the bone's frame"];
+  const f = x => (Math.round(x * 100000) / 100000).toString();
+  for (const [id, s] of Object.entries(shapes)) {
+    edit[id] = s.parts.map(o => ({ bone: o.userData.bone, p: toUnityP(o.position), r: toUnityQ(o.quaternion), s: [o.scale.x, o.scale.y, o.scale.z] }));
+    for (const e of edit[id]) {
+      const b = data.bones[e.bone];
+      const mb = new THREE.Matrix4().compose(new THREE.Vector3(...b.p), new THREE.Quaternion(...b.r), new THREE.Vector3(...b.s));
+      const mp = new THREE.Matrix4().compose(new THREE.Vector3(...e.p), new THREE.Quaternion(...e.r), new THREE.Vector3(...e.s));
+      const local = mb.invert().multiply(mp);
+      const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
+      local.decompose(P, Q, S);
+      lines.push([id, e.bone, [P.x, P.y, P.z].map(f).join(" "), [Q.x, Q.y, Q.z, Q.w].map(f).join(" "), [S.x, S.y, S.z].map(f).join(" ")].join("|"));
+    }
+  }
+  status("Saving...");
+  const r = await fetch("api/fits", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ edit, txt: lines.join("\n") + "\n" }) });
+  if (r.ok) { dirty = false; status("Saved " + (await r.json()).saved + ". Tell Claude it's ready."); }
+  else status("Not saved: " + r.status + " " + await r.text());
+};
+
+resize();
+pick(Object.keys(shapes)[0]);
+renderer.setAnimationLoop(() => { placeBox(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

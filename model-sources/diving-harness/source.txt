@@ -1,0 +1,10 @@
+for: Bracing harness (chest; cleaned up, decimated)
+file: a_diving_harness.glb (Sketchfab download, untouched)
+model: A diving harness
+url: https://sketchfab.com/3d-models/7fcb02ee10dd4fc0b38424ca23515fba
+author: Ghosttisti (@Ghosttisti)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 399889
+credit: "A diving harness" (https://sketchfab.com/3d-models/7fcb02ee10dd4fc0b38424ca23515fba) by Ghosttisti is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).
+note: AI-generated model (Rodin Gen-1), per its Sketchfab page.

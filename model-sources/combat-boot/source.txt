@@ -1,0 +1,9 @@
+for: Weighted boots (one per foot bone; the right boot mirrored for the left if it's a single boot). Her pick 2026-12-09 (#30 of work/boots/boots.png), replacing Metallic Articulated Boots.
+file: boot_outdated.glb (Sketchfab download, untouched)
+model: Boot (outdated)
+url: https://sketchfab.com/3d-models/e63a428f331f4ab192aa7d78420e0951
+author: buh (@buh-late)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 2368
+credit: "Boot (outdated)" (https://sketchfab.com/3d-models/e63a428f331f4ab192aa7d78420e0951) by buh is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).

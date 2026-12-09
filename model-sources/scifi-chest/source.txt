@@ -1,0 +1,9 @@
+for: vibranium
+file: sci-fi_chest_armor.glb (Sketchfab download, untouched)
+model: Sci-fi Chest Armor
+url: https://sketchfab.com/3d-models/34a4d75cf75f4543ba3b7a2bf3c6f48e
+author: Mikesaz (@mikesaz)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 6464
+credit: "Sci-fi Chest Armor" (https://sketchfab.com/3d-models/34a4d75cf75f4543ba3b7a2bf3c6f48e) by Mikesaz is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).

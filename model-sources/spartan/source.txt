@@ -1,0 +1,10 @@
+for: Spartan tier
+file: spartan_armour_mkv_-_halo_reach.glb (Sketchfab download, untouched)
+model: Spartan Armour MKV - Halo Reach
+url: https://sketchfab.com/3d-models/57070b2fd9ff472c8988e76d8c5cbe66
+author: McCarthy3D (@joshuawatt811)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 42602
+credit: "Spartan Armour MKV - Halo Reach" (https://sketchfab.com/3d-models/57070b2fd9ff472c8988e76d8c5cbe66) by McCarthy3D is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).
+note: Fan art of Halo Reach's Mark V armour. Used under Microsoft's Game Content Usage Rules: the mod is free and non-commercial; it is not endorsed by or affiliated with Microsoft.

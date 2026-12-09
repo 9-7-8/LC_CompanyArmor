@@ -1,0 +1,9 @@
+for: plate tiers (recoloured)
+file: body_armor.glb (Sketchfab download, untouched)
+model: Body armor
+url: https://sketchfab.com/3d-models/5a16b507ea484458aa956a3bc3548412
+author: count_zero (@count_zero)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 3444
+credit: "Body armor" (https://sketchfab.com/3d-models/5a16b507ea484458aa956a3bc3548412) by count_zero is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).

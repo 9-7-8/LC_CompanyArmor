@@ -1,0 +1,9 @@
+for: unobtanium (decimated)
+file: sci-fi_armor_clothing.glb (Sketchfab download, untouched)
+model: Sci-Fi Armor Clothing
+url: https://sketchfab.com/3d-models/2707c5a2601244daa4226357e63c4f76
+author: Kaan Tezcan (@kaanTezcan)
+licence: CC Attribution
+licence link: http://creativecommons.org/licenses/by/4.0/
+triangles: 200776
+credit: "Sci-Fi Armor Clothing" (https://sketchfab.com/3d-models/2707c5a2601244daa4226357e63c4f76) by Kaan Tezcan is licensed under CC Attribution (http://creativecommons.org/licenses/by/4.0/).
