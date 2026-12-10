@@ -51,6 +51,7 @@ One Company R&D project per monster that kills in one go: Bracken, Masked, Jeste
 Every number above (prices are read at start), each tier, piece and ward on or off, ward levels and safe seconds, the boots' levels, the HUD line, and whether armor is drawn on players (`ShowArmorOnPlayers`). With LethalConfig installed they show in its menu.
 
 ## For other mods
+`Api.Dressed` (0.3.0) fires on every computer each time an armor or piece is drawn on a body, with its renderers, so look mods can swap their materials ([Armor Tailor](https://github.com/9-7-8/LC_ArmorTailor) does); `Api.LookIds`, `Api.LookMesh`, `Api.LookMaterial` and `Api.DressModel` give the models and put one piece on a menu preview model.
 `CompanyArmorMod.Api`: the tiers, pieces and wards; what a player wears; events (put on, blocked, broken, a piece stopped something, a ward held); `AddTier` to add your own armor tier from your plugin's `Awake`. Best effort: documented, may change before 1.0.
 
 ## Testing
@@ -74,6 +75,7 @@ The LAN run wasn't repeated for 0.2.0: with Company R&D nothing on that path cha
 |---|---|---|
 | 2026-12-09 | Solo self-test (run 10) | 98 pass, 0 fail |
 | 2026-12-09 | LAN, two copies | host 8 pass, joiner 12 pass, 0 fail; host and joiner agree on moon, seed and scrap (0 differences) |
+| 2026-12-10 | 0.3.0 look API, through Armor Tailor's self-tests (solo with and without MoreCompany, LAN) | `Api.Dressed` on host and joiner, `DressModel` on both menu preview models, `LookMesh`/`LookMaterial` for all 11 drawn items: 27, 27 and 25 + 25 pass, 0 fail. Not rerun: Company Armor's own self-test (0.3.0 adds only the API and the preview-only boot placement) |
 
 </details>
 

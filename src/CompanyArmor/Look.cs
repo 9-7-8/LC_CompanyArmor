@@ -192,13 +192,15 @@ namespace CompanyArmorMod
             }
         }
 
-        internal static List<GameObject> Put(Body b, Shape s, Material template, int layer, string tag)
+        /// <param name="handFits">False: placed automatically from this body's own bones even if there's a hand fit
+        /// (menu previews: their models stand in a resting pose, where the boots' hand fit sinks under the feet).</param>
+        internal static List<GameObject> Put(Body b, Shape s, Material template, int layer, string tag, bool handFits = true)
         {
             var made = new List<GameObject>();
             var mesh = MeshOf(s.File);
             if (mesh == null) return made;
             var mat = MaterialOf(s, template);
-            if (Fits.TryGetValue(tag, out var byHand) && byHand.Count > 0)
+            if (handFits && Fits.TryGetValue(tag, out var byHand) && byHand.Count > 0)
             {
                 foreach (var f in byHand)
                 {

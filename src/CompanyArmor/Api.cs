@@ -54,6 +54,37 @@ namespace CompanyArmorMod
             return true;
         }
 
+        // ---------------- looks (0.3.0, for Armor Tailor and other look mods) ----------------
+        /// <summary>A player's body was dressed with one armor or piece (on every computer, each time the parts are made):
+        /// the player, the armor's id, and the renderers drawing it. Swap their materials to recolour it; Company Armor
+        /// doesn't touch a part's material again until it makes the part anew.</summary>
+        public static event Action<PlayerControllerB, string, Renderer[]> Dressed;
+
+        /// <summary>Ids of the armor and pieces that are drawn on a body (have a model), weakest armor first.</summary>
+        public static string[] LookIds => Defs.All.Where(d => Look.ByDef.ContainsKey(d.Id)).Select(d => d.Id).ToArray();
+
+        /// <summary>The name players see for an armor or piece (null if there's none with that id).</summary>
+        public static string NameOf(string id) => Defs.Get(id)?.Name;
+
+        /// <summary>The mesh an armor or piece is drawn with (null: no model). Shared: don't change it.</summary>
+        public static Mesh LookMesh(string id) => Look.ByDef.TryGetValue(id ?? "", out var s) ? Look.MeshOf(s.File) : null;
+
+        /// <summary>The material an armor or piece is drawn with (its texture is readable). Shared: copy it before changing it.</summary>
+        public static Material LookMaterial(string id, Material template = null) =>
+            Look.ByDef.TryGetValue(id ?? "", out var s) ? Look.MaterialOf(s, template) : null;
+
+        /// <summary>Puts one armor or piece on any body that uses the player model (a menu preview, for example), the way
+        /// it's worn. "skin" is the body's SkinnedMeshRenderer; the parts take its layer. Returns the objects made (destroy
+        /// them to take it off); none if the id has no model or the body isn't the player model.</summary>
+        public static GameObject[] DressModel(SkinnedMeshRenderer skin, string id)
+        {
+            if (skin == null || !Look.ByDef.TryGetValue(id ?? "", out var shape)) return new GameObject[0];
+            var body = Look.Measure(skin.transform.parent, skin);
+            // feet are placed from the preview body's own toes and heels: menu models stand in a resting pose
+            return Look.Put(body, shape, skin.sharedMaterial, skin.gameObject.layer, id, handFits: shape.Slot != Look.Slot.Feet).ToArray();
+        }
+
+        internal static void RaiseDressed(PlayerControllerB p, string id, Renderer[] r) => Safe(() => Dressed?.Invoke(p, id, r));
         internal static void RaisePutOn(PlayerControllerB p, ArmorDef d) => Safe(() => PutOn?.Invoke(p, d));
         internal static void RaiseBlocked(PlayerControllerB p, ArmorDef d, int was, int blocked) => Safe(() => Blocked?.Invoke(p, d, was, blocked));
         internal static void RaiseBroken(PlayerControllerB p, ArmorDef d) => Safe(() => Broken?.Invoke(p, d));

@@ -5,6 +5,11 @@ using BepInEx.Logging;
 using HarmonyLib;
 using UnityEngine;
 
+#if DEBUG
+// Armor Tailor's self-test (Debug builds only) puts armor on with Worn.TestSet
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("ArmorTailor")]
+#endif
+
 namespace CompanyArmorMod
 {
     /// <summary>Company Armor: armor you wear, researched with Company R&amp;D and bought per player from CRD STORE, or without
@@ -18,7 +23,7 @@ namespace CompanyArmorMod
     [BepInDependency(LobbyCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.2.0";
+        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.3.0";
         internal const string CrdGuid = "nine78.companyrnd";
         internal const string Description = "Armor you wear, researched with Company R&D or bought in the store: eight tiers from leather to unobtanium, pieces against knockback, lifting, head grabs and webs, and wards that slow every one-shot kill.";
         internal static ManualLogSource Log;

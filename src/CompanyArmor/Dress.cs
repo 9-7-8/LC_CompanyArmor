@@ -144,6 +144,7 @@ namespace CompanyArmorMod
         {
             if (dressed.TryGetValue(id, out var old) && old.parts != null) foreach (var g in old.parts) if (g != null) Object.Destroy(g);
             var parts = new List<GameObject>();
+            var pending = new List<(string id, Renderer[] r)>();
             var skin = p.thisPlayerModel;
             if (skin != null && (tier > 0 || pieces != Piece.None))
             {
@@ -156,7 +157,9 @@ namespace CompanyArmorMod
                 {
                     if (!Look.ByDef.TryGetValue(defId, out var shape)) continue; // the gorget has no model: it's worn under the helmet
                     if (body == null) body = Look.Measure(skin.transform.parent, skin);
-                    parts.AddRange(Look.Put(body, shape, skin.sharedMaterial, skin.gameObject.layer, defId));
+                    var made = Look.Put(body, shape, skin.sharedMaterial, skin.gameObject.layer, defId);
+                    parts.AddRange(made);
+                    if (made.Count > 0) pending.Add((defId, made.Select(g => (Renderer)g.GetComponent<MeshRenderer>()).ToArray()));
                 }
                 foreach (var g in parts)
                 {
@@ -166,6 +169,7 @@ namespace CompanyArmorMod
                 }
             }
             dressed[id] = (key, parts, skin);
+            foreach (var (defId, r) in pending) Api.RaiseDressed(p, defId, r);   // after the shadow mode is set: look mods may swap materials
         }
 
         static void Undress()
