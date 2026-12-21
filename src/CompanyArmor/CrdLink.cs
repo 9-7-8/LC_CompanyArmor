@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Runtime.CompilerServices;
 using BepInEx.Bootstrap;
+using UnityEngine;
 using Crd = CompanyRnD.Api;
 
 namespace CompanyArmorMod
@@ -15,8 +16,12 @@ namespace CompanyArmorMod
             && info.Metadata.Version >= new System.Version(0, 13, 0);
         static bool TooOld => !Present && Chainloader.PluginInfos.ContainsKey(Plugin.CrdGuid);
 
+        /// <summary>Company R&amp;D 0.19.13 or newer: its effects list on the left takes other mods' lines (Api.AddEffectLine).</summary>
+        static readonly bool HasEffectLines = Present && Chainloader.PluginInfos[Plugin.CrdGuid].Metadata.Version >= new System.Version(0, 19, 13);
+
         public static void Register()
         {
+            if (HasEffectLines) AddEffectLines();
             if (!Present)
             {
                 // her rule (2026-12-08): Company R&D options act like vanilla without it, with ONE warning in the log
@@ -24,6 +29,21 @@ namespace CompanyArmorMod
                 return;
             }
             RegisterProjects();
+        }
+
+        /// <summary>The armor and pieces you wear, on Company R&amp;D's effects list (her ask 2026-12-20: "armor should show up as
+        /// an effect on the left"): the armor with what it has left to block, then each piece.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void AddEffectLines()
+        {
+            Crd.AddEffectLine("companyarmor.armor",
+                () => { var a = Plugin.On ? Worn.MyArmor : null; return a == null ? null : $"{a.Name}: {Worn.Me.Wear}/{a.MaxWear}"; },
+                () => { var a = Plugin.On ? Worn.MyArmor : null; return a == null ? null : $"Blocks {Mathf.RoundToInt(a.BlockShare * 100f)}% of every hit until it has blocked {Worn.Me.Wear} more damage"; });
+            foreach (var d in Defs.Pieces)
+            {
+                var piece = d;
+                Crd.AddEffectLine("companyarmor." + piece.Id, () => Worn.Has(piece.Piece) ? piece.Name : null);
+            }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
