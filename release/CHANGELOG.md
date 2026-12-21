@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1
+- Armor is repaired at the Company. When the ship lands there, the armor each player wears gets its durability back: all of it by default. Set how much with `RepairAtCompanyPercent` (0 to 100; 0 turns it off; the host's setting counts). Broken armor is gone and isn't brought back.
+
 ## 0.3.0
 - For look mods such as Armor Tailor: `Api.Dressed` tells other mods each time armor is drawn on a body, with the renderers drawing it, and `Api.LookIds`, `LookMesh`, `LookMaterial` and `DressModel` let them read the armor's models and put a piece on a menu preview. No change in play.
 

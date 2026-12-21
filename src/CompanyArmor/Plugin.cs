@@ -23,12 +23,12 @@ namespace CompanyArmorMod
     [BepInDependency(LobbyCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.3.0";
+        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.3.1";
         internal const string CrdGuid = "nine78.companyrnd";
         internal const string Description = "Armor you wear, researched with Company R&D or bought in the store: eight tiers from leather to unobtanium, pieces against knockback, lifting, head grabs and webs, and wards that slow every one-shot kill.";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> Enabled, WardsNeedArmor, ShowHud, ShowOnPlayers;
-        internal static ConfigEntry<int> WardLevels, WardSeconds, BootsLevels;
+        internal static ConfigEntry<int> WardLevels, WardSeconds, BootsLevels, RepairAtCompany;
 
         internal static bool On => Enabled == null || Enabled.Value;
 
@@ -41,6 +41,9 @@ namespace CompanyArmorMod
                 "Show what you wear, and how worn your armor is, under your health.");
             ShowOnPlayers = Config.Bind("General", "ShowArmorOnPlayers", true,
                 "Draw the armor and pieces each player wears on their body. Off: nobody's armor is drawn on your screen (it still protects).");
+            RepairAtCompany = Config.Bind("General", "RepairAtCompanyPercent", 100, new ConfigDescription(
+                "When the ship lands at the Company, the armor each player wears gets this much of its durability back, in percent (100 = good as new). Broken armor is gone and isn't brought back. 0: no repairs. The host's setting counts.",
+                new AcceptableValueRange<int>(0, 100)));
             WardsNeedArmor = Config.Bind("Wards", "WardsNeedArmor", true,
                 "Wards only work for players wearing armor (any tier, not worn out). Off: they work for everyone.");
             WardLevels = Config.Bind("Wards", "WardLevels", 3, new ConfigDescription(
@@ -72,7 +75,7 @@ namespace CompanyArmorMod
             foreach (var w in Defs.Wards)
                 w.On = Config.Bind("Wards", "Ward" + w.Monster.Replace(" ", ""), true, $"The {w.Monster} ward. Off: not researched, and {w.Monster}s kill as usual.");
 
-            LethalConfigSupport.TryRegister(Config, Description, Logger, "General/ShowArmorOnHud", "General/ShowArmorOnPlayers");
+            LethalConfigSupport.TryRegister(Config, Description, Logger, "General/ShowArmorOnHud", "General/ShowArmorOnPlayers", "General/RepairAtCompanyPercent");
             LobbyCompat.TryRegister(Logger);
             CrdLink.Register();
             var harmony = new Harmony(Guid);

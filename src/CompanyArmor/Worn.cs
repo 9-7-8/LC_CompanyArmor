@@ -191,6 +191,32 @@ namespace CompanyArmorMod
             }
         }
 
+        /// <summary>Host, when the ship lands at the Company: everyone's worn armor gets RepairAtCompanyPercent of its
+        /// durability back (100 = good as new). Broken armor is gone, so there is nothing to repair. (Her ask, 2026-12-20.)</summary>
+        [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "OnShipLandedMiscEvents")]
+        static void RepairAtCompany()
+        {
+            try
+            {
+                var sor = StartOfRound.Instance;
+                int pct = Plugin.RepairAtCompany.Value;
+                if (!Plugin.On || !IsServer || pct <= 0 || sor == null || sor.currentLevel == null || sor.currentLevel.levelID != 3) return;
+                foreach (var p in sor.allPlayerScripts)
+                {
+                    if (p == null || !p.isPlayerControlled) continue;
+                    var s = Record(p);
+                    var d = s.Tier > 0 && s.Wear > 0 ? Defs.TierOf(s.Tier) : null;
+                    if (d == null || s.Wear >= d.MaxWear) continue;
+                    int was = s.Wear;
+                    s.Wear = Mathf.Min(d.MaxWear, s.Wear + Mathf.CeilToInt(d.MaxWear * pct / 100f));
+                    Plugin.Log.LogInfo($"{p.playerUsername}'s {d.Name} repaired at the Company: {was} -> {s.Wear}/{d.MaxWear}");
+                    SendStateTo(p.actualClientId, 0);
+                    Refuse(p.actualClientId, $"The Company repaired your {d.Name} ({s.Wear}/{d.MaxWear}).");
+                }
+            }
+            catch (System.Exception e) { Plugin.Log.LogError("Repair at the Company failed: " + e); }
+        }
+
         static void Refuse(ulong client, string why)
         {
             if (client == NetworkManager.ServerClientId) { Hud.Tip(why); return; }
