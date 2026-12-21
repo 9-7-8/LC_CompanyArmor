@@ -37,7 +37,7 @@ namespace CompanyArmorMod
         static void AddEffectLines()
         {
             Crd.AddEffectLine("companyarmor.armor",
-                () => { var a = Plugin.On ? Worn.MyArmor : null; return a == null ? null : $"{a.Name}: {Worn.Me.Wear}/{a.MaxWear}"; },
+                () => { var a = Plugin.On ? Worn.MyArmor : null; return a == null ? null : $"{a.Name}: blocks {Mathf.RoundToInt(a.BlockShare * 100f)}%, {Worn.Me.Wear}/{a.MaxWear} left"; },
                 () => { var a = Plugin.On ? Worn.MyArmor : null; return a == null ? null : $"Blocks {Mathf.RoundToInt(a.BlockShare * 100f)}% of every hit until it has blocked {Worn.Me.Wear} more damage"; });
             foreach (var d in Defs.Pieces)
             {
