@@ -21,9 +21,10 @@ namespace CompanyArmorMod
     [BepInDependency(CrdGuid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(LethalConfigSupport.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(LobbyCompat.Guid, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(StoreSectionsSupport.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.3.1";
+        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.3.2";
         internal const string CrdGuid = "nine78.companyrnd";
         internal const string Description = "Armor you wear, researched with Company R&D or bought in the store: eight tiers from leather to unobtanium, pieces against knockback, lifting, head grabs and webs, and wards that slow every one-shot kill.";
         internal static ManualLogSource Log;
@@ -78,6 +79,7 @@ namespace CompanyArmorMod
             LethalConfigSupport.TryRegister(Config, Description, Logger, "General/ShowArmorOnHud", "General/ShowArmorOnPlayers", "General/RepairAtCompanyPercent");
             LobbyCompat.TryRegister(Logger);
             CrdLink.Register();
+            StoreSectionsSupport.Register();
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Items));
             harmony.PatchAll(typeof(Worn));

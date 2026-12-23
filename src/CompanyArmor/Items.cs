@@ -120,7 +120,7 @@ namespace CompanyArmorMod
         /// <summary>The store page with our lines in a section of their own, right after the game's items.</summary>
         internal static string Section(string page)
         {
-            if (CrdLink.Present || page == null) return page;
+            if (CrdLink.Present || StoreSectionsSupport.Active || page == null) return page;   // 0.3.2: Store Sections' ARMOR section instead
             var mine = Defs.Armor.OrderBy(d => d.Tier).Concat(Defs.Pieces).Where(d => d.Enabled).Select(d => d.Name).ToList();
             var lines = page.Split('\n').ToList();
             var ours = new Dictionary<string, string>();

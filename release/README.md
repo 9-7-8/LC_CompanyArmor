@@ -5,7 +5,7 @@
 Tired of a Bracken snapping your neck the second you turn around? A Jester popping and ending the run? A Forest Keeper scooping you up from behind? Company Armor gives you a way to fight back: armor that takes the sting out of every hit, special pieces that stop the things monsters do to you, and wards that make every one-shot kill need more than one try.
 
 ## Armor: eight tiers, from leather to unobtanium
-Every tier is in the store from day one, in its own **COMPANY ARMOR** section: `buy leather`, wait for the dropship, and press **LMB** to put it on. Better armor costs more.
+Every tier is in the store from day one, in its own **COMPANY ARMOR** section (with Store Sections installed, its **ARMOR** section, Web cutters under TOOLS): `buy leather`, wait for the dropship, and press **LMB** to put it on. Better armor costs more.
 
 ![The COMPANY ARMOR section of the store](https://raw.githubusercontent.com/9-7-8/LC_CompanyArmor/main/docs/store-section.png)
 
