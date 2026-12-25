@@ -3,7 +3,7 @@
 # its .git/info/exclude) and copies it to src/CompanyArmor/Assets/companyarmor. Run: sh tools/build_bundle.sh
 set -e
 R="$(cd "$(dirname "$0")/.." && pwd)"; cd "$R"
-U="$R/../lethal-company/unity-project"
+U="$R/../company-rnd/unity-project"
 rm -rf "$U/Assets/CompanyArmor" "$U/Assets/CompanyArmor.meta" "$U/ArmorBuild"
 mkdir -p "$U/Assets/CompanyArmor/Editor" "$U/Assets/CompanyArmor/Pieces"
 cp unity/ArmorBundleBuilder.cs "$U/Assets/CompanyArmor/Editor/"

@@ -30,7 +30,7 @@
   <ItemGroup>
     <Reference Include="LethalLib"><HintPath>$(Pack)\BepInEx\plugins\Evaisa-LethalLib\LethalLib\LethalLib.dll</HintPath><Private>false</Private></Reference>
     <!-- Company R&D (hard dependency, 0.13.0 or newer): its own Release build -->
-    <Reference Include="CompanyRnD"><HintPath>..\..\..\lethal-company\src\CompanyRnD\bin\Release\netstandard2.1\CompanyRnD.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="CompanyRnD"><HintPath>..\..\..\company-rnd\src\CompanyRnD\bin\Release\netstandard2.1\CompanyRnD.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="LethalConfig"><HintPath>$(Pack)\BepInEx\plugins\AinaVT-LethalConfig\LethalConfig\LethalConfig.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="LobbyCompatibility"><HintPath>$(Pack)\BepInEx\plugins\BMX-LobbyCompatibility\LobbyCompatibility\BMX.LobbyCompatibility.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="BepInEx"><HintPath>$(Pack)\BepInEx\core\BepInEx.dll</HintPath><Private>false</Private></Reference>
