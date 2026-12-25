@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.4
+- Code clean-up; no change in behaviour.
+
 ## 0.3.3
 - Less memory: each armor look's picture is now held once, on the graphics card, instead of twice (about 1.4 MB a look instead of 2.8 MB). Nothing looks different.
 - New setting `CompressArmorTextures` (off): also compresses the pictures, to about 0.35 MB a look. Colours can band slightly on smooth shading, so compare before leaving it on. Restart after changing it.

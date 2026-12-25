@@ -43,9 +43,16 @@ namespace CompanyArmorMod
             var top = Defs.Armor.Where(d => d.Enabled).OrderByDescending(d => d.Tier).FirstOrDefault();
             var d2 = new ArmorDef
             {
-                Id = id, Name = name, Look = look ?? "Metal sheet", Tint = tint, Tier = Defs.Armor.Max(d => d.Tier) + 1,
-                DefaultBlock = Mathf.Clamp(blockPercent, 1, 100), DefaultDurability = Mathf.Max(1, durability), DefaultPrice = Mathf.Max(0, price),
-                Items = items ?? new string[0], Tags = tags ?? new string[0],
+                Id = id,
+                Name = name,
+                Look = look ?? "Metal sheet",
+                Tint = tint,
+                Tier = Defs.Armor.Max(d => d.Tier) + 1,
+                DefaultBlock = Mathf.Clamp(blockPercent, 1, 100),
+                DefaultDurability = Mathf.Max(1, durability),
+                DefaultPrice = Mathf.Max(0, price),
+                Items = items ?? new string[0],
+                Tags = tags ?? new string[0],
                 Effect = $"Worn armor: blocks {blockPercent}% of every hit until it has blocked {durability} damage.",
             };
             if (!CrdLink.AddTier(d2, top?.Id)) return false;

@@ -1,6 +1,8 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using GameNetcodeStuff;
 using HarmonyLib;
 using Unity.Netcode;
@@ -42,29 +44,43 @@ namespace CompanyArmorMod
         /// <summary>Flags a monster sets on this computer when it starts a kill; put back when the ward refused it.</summary>
         static readonly string[] localFlags = { "startingKillAnimationLocalClient", "inKillAnimation" };
 
-        static readonly Dictionary<System.Type, List<System.Reflection.FieldInfo>> flagFields = new Dictionary<System.Type, List<System.Reflection.FieldInfo>>();
+        static readonly Dictionary<Type, List<FieldInfo>> flagFields = new Dictionary<Type, List<FieldInfo>>();
         /// <summary>The flags this kind of monster has (looked up once, quietly: most have only one of them, or none).</summary>
-        static List<System.Reflection.FieldInfo> FlagsOf(System.Type t)
+        static List<FieldInfo> FlagsOf(Type t)
         {
             if (flagFields.TryGetValue(t, out var l)) return l;
-            l = new List<System.Reflection.FieldInfo>();
+            l = new List<FieldInfo>();
             foreach (var name in localFlags)
                 for (var x = t; x != null && x != typeof(object); x = x.BaseType)
                 {
-                    var fi = x.GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly);
+                    var fi = x.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
                     if (fi != null) { if (fi.FieldType == typeof(bool)) l.Add(fi); break; }
                 }
             return flagFields[t] = l;
         }
 
+        /// <summary>One touch by a warded monster, from the start of its touch code to the end: what it was like before,
+        /// and whether a ward refused the kill on the way.</summary>
         class Touch { public EnemyAI Enemy; public WardDef Ward; public bool Blocked; public Dictionary<string, bool> Flags = new Dictionary<string, bool>(); public EnemyAI HeldBy; }
         static Touch touch;
 
+        /// <summary>Kills refused today, by ward id.</summary>
         static readonly Dictionary<string, int> used = new Dictionary<string, int>();
+        /// <summary>When each ward's safe seconds end, by ward id.</summary>
         static readonly Dictionary<string, float> safeUntil = new Dictionary<string, float>();
+        /// <summary>Grabs fumbled today, by Forest Keeper (network object id).</summary>
         static readonly Dictionary<ulong, int> fumbles = new Dictionary<ulong, int>();
         static bool landed;
 
+        /// <summary>Times of the game's EatPlayerAnimation: how long the Forest Keeper is locked at the start of his grab,
+        /// and how long the rest of it takes.</summary>
+        const float GrabLockSeconds = 0.2f, GrabRestSeconds = 4.4f;
+
+        /// <summary>The game marks a server RPC that is being carried out (not sent) in this field of the monster.</summary>
+        static readonly FieldInfo rpcStage = AccessTools.Field(typeof(NetworkBehaviour), "__rpc_exec_stage");
+
+        /// <summary>Hooks each enabled ward's monster: its touch (where every one-shot kill starts), its kill request or
+        /// kill message, the player's KillPlayer for monsters that kill on the spot, and the Forest Keeper's grab request.</summary>
         public static void Patch(Harmony h)
         {
             int n = 0;
@@ -101,9 +117,10 @@ namespace CompanyArmorMod
             landed = now;
         }
 
+        /// <summary>True while the host is carrying out the request: only the sending side is ever refused.</summary>
         static bool IsExecuting(NetworkBehaviour b)
         {
-            var stage = Traverse.Create(b).Field("__rpc_exec_stage").GetValue();
+            var stage = rpcStage?.GetValue(b);
             return stage != null && stage.ToString() == "Execute";
         }
 
@@ -126,6 +143,7 @@ namespace CompanyArmorMod
         static bool InSafeWindow(WardDef w) =>
             (!Plugin.WardsNeedArmor.Value || Worn.MyArmor != null) && safeUntil.TryGetValue(w.Id, out var until) && Time.time < until;
 
+        /// <summary>After the monster's touch code: if a ward refused the kill, the flags it set for the kill are put back.</summary>
         static void TouchEnd(EnemyAI __instance)
         {
             var t = touch;
@@ -180,6 +198,7 @@ namespace CompanyArmorMod
         }
 
         // ---------------- Weighted boots: the Forest Keeper fumbles ----------------
+        /// <summary>The Forest Keeper asks the host to pick the local player up: refused while the boots have fumbles left today.</summary>
         static bool Grab(ForestGiantAI __instance, int playerId)
         {
             var me = Local;
@@ -214,9 +233,9 @@ namespace CompanyArmorMod
             g.creatureAnimator.SetTrigger("EatPlayer");
             g.inEatingPlayerAnimation = true;
             g.inSpecialAnimation = true;
-            yield return new WaitForSeconds(0.2f);
+            yield return new WaitForSeconds(GrabLockSeconds);
             g.inSpecialAnimation = false;
-            yield return new WaitForSeconds(4.4f);
+            yield return new WaitForSeconds(GrabRestSeconds);
             if (g != null && g.inSpecialAnimationWithPlayer == null)
             {
                 g.creatureVoice.Stop();

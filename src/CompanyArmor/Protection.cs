@@ -30,10 +30,12 @@ namespace CompanyArmorMod
             damageNumber -= blocked;
             Worn.WearDown(blocked);
             Api.RaiseBlocked(__instance, a, was, blocked);
-            Hud.Blocked(blocked);
+            Hud.Blocked();
         }
 
         // ---------------- Bracing harness: no knockback ----------------
+        // Each of these monster methods pushes the player it hits by setting externalForceAutoFade. The prefix keeps what
+        // it was and the postfix puts it back for a wearer: Old Bird stomp, Sapsucker kick, Feiopar pounce, mine blast.
         static Vector3 fadeBefore, forcesBefore; // before the monster's code ran
         static void Remember() { var me = Local; if (me != null) { fadeBefore = me.externalForceAutoFade; forcesBefore = me.externalForces; } }
         static void UndoKnock() { var me = Local; if (me != null && Worn.Has(Piece.Harness) && !me.isPlayerDead) me.externalForceAutoFade = fadeBefore; }
@@ -71,15 +73,20 @@ namespace CompanyArmorMod
         }
 
         // ---------------- Gorget: no Snare Flea on your head ----------------
+        /// <summary>Seconds before the gorget's tip may show again while the flea keeps trying.</summary>
+        const float FleaTipEverySeconds = 6f;
+        /// <summary>The Snare Flea's behaviour state while it drops from the ceiling onto a head.</summary>
+        const int FleaFallingState = 2;
         static float fleaTipAt;
+        /// <summary>The Snare Flea latches on in its touch code: skipped for a wearer, so it never clings.</summary>
         [HarmonyPrefix, HarmonyPatch(typeof(CentipedeAI), nameof(CentipedeAI.OnCollideWithPlayer))]
         static bool Flea(CentipedeAI __instance, Collider other)
         {
             var me = Local;
             if (me == null || !Worn.Has(Piece.Gorget) || other == null || other.GetComponent<PlayerControllerB>() != me) return true;
-            if (__instance.currentBehaviourStateIndex == 2 && __instance.clingingToPlayer == null && Time.time > fleaTipAt)
+            if (__instance.currentBehaviourStateIndex == FleaFallingState && __instance.clingingToPlayer == null && Time.time > fleaTipAt)
             {
-                fleaTipAt = Time.time + 6f;
+                fleaTipAt = Time.time + FleaTipEverySeconds;
                 Hud.Tip("Your gorget kept the Snare Flea off your head.");
                 Api.RaiseStopped(me, Piece.Gorget, "Snare Flea");
             }
@@ -87,7 +94,9 @@ namespace CompanyArmorMod
         }
 
         // ---------------- Web cutters: webs don't hold you ----------------
+        /// <summary>Webs already cut (instance ids), so each is asked to break only once.</summary>
         static readonly HashSet<int> cut = new HashSet<int>();
+        /// <summary>A web slows and holds whoever stands in it from this trigger: skipped for a wearer, and the web is cut.</summary>
         [HarmonyPrefix, HarmonyPatch(typeof(SandSpiderWebTrap), "OnTriggerStay")]
         static bool Web(SandSpiderWebTrap __instance, Collider other)
         {

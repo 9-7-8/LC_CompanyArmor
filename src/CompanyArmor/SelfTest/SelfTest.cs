@@ -105,7 +105,7 @@ namespace CompanyArmorMod
 
             static IEnumerator Until(Func<bool> f, float secs)
             {
-                for (float end = Time.time + secs; Time.time < end && !f(); ) yield return null;
+                for (float end = Time.time + secs; Time.time < end && !f();) yield return null;
             }
 
             static IEnumerator Grab(GrabbableObject g)

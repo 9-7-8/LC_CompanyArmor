@@ -24,9 +24,12 @@ namespace CompanyArmorMod
         static readonly Dictionary<int, (string key, List<GameObject> parts, SkinnedMeshRenderer skin)> dressed = new Dictionary<int, (string, List<GameObject>, SkinnedMeshRenderer)>();
         static string lastSent;
         static float nextSend, nextDress;
+        /// <summary>Seconds between the host's checks for a change to send, and between everyone's checks of the bodies.</summary>
+        const float SendEverySeconds = 0.5f, DressEverySeconds = 0.25f;
 
         static bool IsServer => NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
 
+        /// <summary>StartOfRound.Start runs once the lobby's network is up: the message handlers go on here.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
         static void Hook()
         {
@@ -42,6 +45,7 @@ namespace CompanyArmorMod
             }
         }
 
+        /// <summary>Leaving the lobby: the handlers come off and every armor part made is destroyed.</summary>
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
         static void Unhook()
         {
@@ -112,7 +116,7 @@ namespace CompanyArmorMod
             if (sor?.allPlayerScripts == null || NetworkManager.Singleton == null) return;
             if (IsServer && Time.time >= nextSend)
             {
-                nextSend = Time.time + 0.5f;
+                nextSend = Time.time + SendEverySeconds;
                 var list = Current();
                 looks.Clear();
                 foreach (var (id, t, pc) in list) looks[id] = (t, pc);
@@ -120,7 +124,7 @@ namespace CompanyArmorMod
                 if (sig != lastSent) { lastSent = sig; Send(null); }
             }
             if (Time.time < nextDress) return;
-            nextDress = Time.time + 0.25f;
+            nextDress = Time.time + DressEverySeconds;
             var me = sor.localPlayerController;
             foreach (var p in sor.allPlayerScripts)
             {
@@ -161,12 +165,8 @@ namespace CompanyArmorMod
                     parts.AddRange(made);
                     if (made.Count > 0) pending.Add((defId, made.Select(g => (Renderer)g.GetComponent<MeshRenderer>()).ToArray()));
                 }
-                foreach (var g in parts)
-                {
-                    var r = g.GetComponent<MeshRenderer>();
-                    r.shadowCastingMode = skin.shadowCastingMode;
-                    // no colliders were made; the pieces must never be grabbed, scanned or shot at
-                }
+                // no colliders were made; the pieces must never be grabbed, scanned or shot at
+                foreach (var g in parts) g.GetComponent<MeshRenderer>().shadowCastingMode = skin.shadowCastingMode;
             }
             dressed[id] = (key, parts, skin);
             foreach (var (defId, r) in pending) Api.RaiseDressed(p, defId, r);   // after the shadow mode is set: look mods may swap materials
@@ -181,6 +181,7 @@ namespace CompanyArmorMod
         /// <summary>For the self-test: how many armor parts are on a player's body now.</summary>
         internal static int PartsOn(PlayerControllerB p) =>
             p != null && dressed.TryGetValue((int)p.playerClientId, out var d) && d.parts != null ? d.parts.Count(g => g != null) : 0;
+        /// <summary>For the self-test: the looks the host sent for a player, as "tier|pieces".</summary>
         internal static string LooksOf(PlayerControllerB p) =>
             p != null && looks.TryGetValue((int)p.playerClientId, out var l) ? $"{l.tier}|{(int)l.pieces}" : "0|0";
     }

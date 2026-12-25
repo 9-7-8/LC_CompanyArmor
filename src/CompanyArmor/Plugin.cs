@@ -24,7 +24,7 @@ namespace CompanyArmorMod
     [BepInDependency(StoreSectionsSupport.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.3.3";
+        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.3.4";
         internal const string CrdGuid = "nine78.companyrnd";
         internal const string Description = "Armor you wear, researched with Company R&D or bought in the store: eight tiers from leather to unobtanium, pieces against knockback, lifting, head grabs and webs, and wards that slow every one-shot kill.";
         internal static ManualLogSource Log;

@@ -9,28 +9,40 @@ namespace CompanyArmorMod
     /// <summary>A kind of armor or armor piece: an item, researched with Company R&amp;D and bought from CRD STORE.</summary>
     public class ArmorDef
     {
+        /// <summary>Id (starts with "companyarmor."), the name players see, what it does in one line, the vanilla item
+        /// whose model the carried item copies, and an unused spare.</summary>
         public string Id, Name, Effect, Look, Requires;
+        /// <summary>The colour the carried item's model is tinted with.</summary>
         public Color Tint = Color.white;
+        /// <summary>Company R&amp;D research: the scrap names and item tags that count towards this project.</summary>
         public string[] Items = new string[0], Tags = new string[0];
         /// <summary>Armor (0 = a piece): its place in the order, 1 is the weakest.</summary>
         public int Tier;
         /// <summary>A piece: which one (a single flag of <see cref="Piece"/>).</summary>
         public Piece Piece;
+        /// <summary>How many levels it can be researched to with Company R&amp;D.</summary>
         public int MaxLevel = 1;
         internal ConfigEntry<int> Block, Durability, Price;
         internal ConfigEntry<bool> On;
         internal int DefaultBlock, DefaultDurability, DefaultPrice;
+        /// <summary>The game item and its network prefab, once made (null before the game's network starts).</summary>
         public Item Item;
+        /// <summary>See <see cref="Item"/>.</summary>
         public GameObject Prefab;
 
+        /// <summary>True for an armor tier, false for a piece.</summary>
         public bool IsArmor => Tier > 0;
         /// <summary>Share of each hit this armor blocks, 0..1.</summary>
         public float BlockShare => (Block?.Value ?? DefaultBlock) / 100f;
+        /// <summary>Damage it blocks in all before it breaks (the Durability setting).</summary>
         public int MaxWear => Durability?.Value ?? DefaultDurability;
+        /// <summary>Its price before any discount (the Price setting).</summary>
         public int BasePrice => Price?.Value ?? DefaultPrice;
+        /// <summary>Its Enabled setting: off means not researched or sold.</summary>
         public bool Enabled => On == null || On.Value;
     }
 
+    /// <summary>The special pieces, as flags: a player can wear any mix of them.</summary>
     [Flags]
     public enum Piece { None = 0, Harness = 1, Boots = 2, Gorget = 4, WebCutters = 8 }
 
@@ -38,14 +50,18 @@ namespace CompanyArmorMod
     /// a day that monster kind needs before it can kill a player wearing armor (her Q58 answer, 2026-12-09).</summary>
     public class WardDef
     {
+        /// <summary>Id (starts with "companyarmor.ward."), the monster's name as players know it, and what the ward does.</summary>
         public string Id, Monster, Effect;
+        /// <summary>Company R&amp;D research: the scrap names and item tags that count towards this project.</summary>
         public string[] Items = new string[0], Tags = new string[0];
         /// <summary>The monster's class name in the game (the kill attempt is caught there).</summary>
         public string EnemyClass;
         internal ConfigEntry<bool> On;
+        /// <summary>Its setting: off means not researched, and the monster kills as usual.</summary>
         public bool Enabled => On == null || On.Value;
     }
 
+    /// <summary>The lists of armor tiers, pieces and wards, and look-ups into them.</summary>
     internal static class Defs
     {
         public const string Ns = "companyarmor.";
@@ -59,7 +75,7 @@ namespace CompanyArmorMod
             A(3, "aluminum", "Aluminum plate", new Color(0.85f, 0.88f, 0.92f), 40, 100, 150, new[] { "Cookie pan", "Garbage lid", "Tea kettle" }, new string[0]),
             A(4, "steel", "Steel plate", new Color(0.6f, 0.62f, 0.66f), 50, 140, 220, new[] { "Metal sheet", "Stop sign", "Yield sign" }, new string[0]),
             A(5, "heavysteel", "Heavy steel plate", new Color(0.35f, 0.36f, 0.4f), 60, 180, 300, new[] { "Big bolt", "Large axle", "V-type engine" }, new[] { "engine" }),
-            // her addition 2026-12-09: Spartan armor below vibranium (Halo fan art, under Microsoft's Game Content Usage Rules)
+            // Spartan armor sits below vibranium (her pick; Halo fan art, under Microsoft's Game Content Usage Rules)
             A(6, "spartan", "Spartan armor", new Color(0.45f, 0.5f, 0.4f), 65, 210, 350, new[] { "Toy robot", "Laser pointer", "Remote" }, new[] { "electronic" }),
             A(7, "vibranium", "Vibranium plate", new Color(0.55f, 0.45f, 0.95f), 70, 240, 400, new[] { "Gold bar", "Golden cup", "Ring" }, new[] { "precious" }),
             A(8, "unobtanium", "Unobtanium plate", new Color(0.3f, 1f, 0.85f), 80, 320, 520, new[] { "Apparatus", "Hive" }, new string[0]),
@@ -101,19 +117,40 @@ namespace CompanyArmorMod
 
         static ArmorDef A(int tier, string id, string name, Color tint, int block, int wear, int price, string[] items, string[] tags) => new ArmorDef
         {
-            Tier = tier, Id = Ns + id, Name = name, Look = "Metal sheet", Tint = tint, DefaultBlock = block, DefaultDurability = wear, DefaultPrice = price,
-            Items = items, Tags = tags,
+            Tier = tier,
+            Id = Ns + id,
+            Name = name,
+            Look = "Metal sheet",
+            Tint = tint,
+            DefaultBlock = block,
+            DefaultDurability = wear,
+            DefaultPrice = price,
+            Items = items,
+            Tags = tags,
             Effect = $"Worn armor: blocks {block}% of every hit until it has blocked {wear} damage.",
         };
 
         static ArmorDef P(Piece piece, string id, string name, string look, Color tint, int price, string effect, string[] items, string[] tags, int maxLevel) => new ArmorDef
         {
-            Piece = piece, Id = Ns + id, Name = name, Look = look, Tint = tint, DefaultPrice = price, Effect = effect, Items = items, Tags = tags, MaxLevel = maxLevel,
+            Piece = piece,
+            Id = Ns + id,
+            Name = name,
+            Look = look,
+            Tint = tint,
+            DefaultPrice = price,
+            Effect = effect,
+            Items = items,
+            Tags = tags,
+            MaxLevel = maxLevel,
         };
 
         static WardDef W(string id, string monster, string cls, string[] items, string[] tags) => new WardDef
         {
-            Id = Ns + "ward." + id, Monster = monster, EnemyClass = cls, Items = items, Tags = tags,
+            Id = Ns + "ward." + id,
+            Monster = monster,
+            EnemyClass = cls,
+            Items = items,
+            Tags = tags,
             Effect = $"While you wear armor: survive a {monster}'s kill once a day per level.",
         };
 

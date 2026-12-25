@@ -11,14 +11,19 @@ namespace CompanyArmorMod
     /// <summary>A piece of armor lying around or carried: LMB puts it on. Its wear is kept when the game saves.</summary>
     public class ArmorItem : PhysicsProp
     {
+        internal const string PutOnTip = "Put on : [LMB]";
+
         /// <summary>Which armor or piece (an <see cref="ArmorDef"/> id). Set on the prefab, copied to every copy.</summary>
         public string DefId;
         /// <summary>Damage it can still block; -1 = as new. Only the host's value counts.</summary>
         public int Wear = -1;
 
+        /// <summary>What this item is (null if its id is unknown).</summary>
         public ArmorDef Def => Defs.Get(DefId);
+        /// <summary>Damage it can still block, with "as new" worked out.</summary>
         public int WearLeft => Wear < 0 ? (Def?.MaxWear ?? 0) : Wear;
 
+        /// <summary>LMB while held: asks the host to put it on.</summary>
         public override void ItemActivate(bool used, bool buttonDown = true)
         {
             base.ItemActivate(used, buttonDown);
@@ -26,15 +31,18 @@ namespace CompanyArmorMod
             Worn.RequestPutOn(this);
         }
 
+        /// <summary>The control tips while held: how to put it on and, for armor, how worn it is.</summary>
         public override void SetControlTipsForItem()
         {
-            var tips = new List<string> { "Put on : [LMB]" };
+            var tips = new List<string> { PutOnTip };
             var d = Def;
             if (d != null && d.IsArmor) tips.Add($"Wear : {Mathf.CeilToInt(100f * WearLeft / Mathf.Max(1, d.MaxWear))}%");
             HUDManager.Instance?.ChangeControlTipMultiple(tips.ToArray(), true, itemProperties);
         }
 
+        /// <summary>The wear is the number the game saves with the item.</summary>
         public override int GetItemDataToSave() => Wear;
+        /// <summary>The saved wear, back on the item.</summary>
         public override void LoadItemSaveData(int saveData) { Wear = saveData; }
     }
 
@@ -50,8 +58,13 @@ namespace CompanyArmorMod
     [HarmonyPatch]
     internal static class Items
     {
+        const string ObjectPrefix = "CompanyArmor_";
         static bool made;
 
+        /// <summary>"CompanyArmor_leather": the name of a def's prefab, and the start of its item's and info page's names.</summary>
+        static string ObjectName(ArmorDef d) => ObjectPrefix + d.Id.Replace(Defs.Ns, "");
+
+        /// <summary>GameNetworkManager.Start is the last moment before the network starts: prefabs added later aren't known to it.</summary>
         [HarmonyPatch(typeof(GameNetworkManager), "Start")]
         [HarmonyPrefix]
         static void MakeItems()
@@ -70,13 +83,13 @@ namespace CompanyArmorMod
         {
             var src = prefabs.FirstOrDefault(p => p.GetComponent<GrabbableObject>()?.itemProperties?.itemName == d.Look);
             if (src == null) { Plugin.Log.LogWarning($"{d.Name}: no vanilla '{d.Look}' to copy"); return; }
-            var go = NetworkPrefabs.CloneNetworkPrefab(src, "CompanyArmor_" + d.Id.Replace(Defs.Ns, ""));
+            var go = NetworkPrefabs.CloneNetworkPrefab(src, ObjectName(d));
             var old = go.GetComponent<GrabbableObject>();
             var item = Object.Instantiate(old.itemProperties);
-            item.name = "CompanyArmor_" + d.Id.Replace(Defs.Ns, "") + "Item";
+            item.name = ObjectName(d) + "Item";
             item.itemName = d.Name; item.spawnPrefab = go; item.isScrap = false; item.creditsWorth = 0;
             item.minValue = item.maxValue = 0;
-            item.toolTips = new[] { "Put on : [LMB]" };
+            item.toolTips = new[] { ArmorItem.PutOnTip };
             item.saveItemVariable = true; item.canBeGrabbedBeforeGameStart = true;
             item.requiresBattery = false; item.twoHanded = false; item.twoHandedAnimation = false;
             item.itemSpawnsOnGround = true;
@@ -100,7 +113,7 @@ namespace CompanyArmorMod
             Plugin.Log.LogInfo($"Made {d.Name} from the vanilla {d.Look}.");
         }
 
-        // ---------------- without Company R&D: the game's store (5hy) ----------------
+        // ---------------- without Company R&D: the game's store ----------------
         // Her words (2026-12-09): "without it you can just buy the armor from the store (their own section, all available from
         // the beginning, scaled cost)". LethalLib sells them as the game's own items (buy, info, dropship, sales); the store page
         // moves their lines out of the items list into a section of their own, strongest armor last, then the pieces.
@@ -108,7 +121,7 @@ namespace CompanyArmorMod
         static TerminalNode InfoNode(ArmorDef d)
         {
             var n = ScriptableObject.CreateInstance<TerminalNode>();
-            n.name = "CompanyArmor_" + d.Id.Replace(Defs.Ns, "") + "Info";
+            n.name = ObjectName(d) + "Info";
             n.displayText = $"{d.Name.ToUpperInvariant()}\n\n{d.Effect}\n\n"
                 + "Hold it and press [LMB] to put it on.\n\n";
             n.clearPreviousText = true; n.maxCharactersToType = 25;
@@ -120,7 +133,7 @@ namespace CompanyArmorMod
         /// <summary>The store page with our lines in a section of their own, right after the game's items.</summary>
         internal static string Section(string page)
         {
-            if (CrdLink.Present || StoreSectionsSupport.Active || page == null) return page;   // 0.3.2: Store Sections' ARMOR section instead
+            if (CrdLink.Present || StoreSectionsSupport.Active || page == null) return page;   // Company R&D or Store Sections draws the section instead
             var mine = Defs.Armor.OrderBy(d => d.Tier).Concat(Defs.Pieces).Where(d => d.Enabled).Select(d => d.Name).ToList();
             var lines = page.Split('\n').ToList();
             var ours = new Dictionary<string, string>();
@@ -139,6 +152,7 @@ namespace CompanyArmorMod
             return string.Join("\n", lines);
         }
 
+        /// <summary>Terminal.TextPostProcess is where the game writes the store's item list into the page being shown.</summary>
         [HarmonyPatch(typeof(Terminal), "TextPostProcess")]
         [HarmonyPostfix]
         static void StorePage(ref string __result)
@@ -147,6 +161,7 @@ namespace CompanyArmorMod
             catch (System.Exception e) { Plugin.Log.LogWarning("Couldn't give the armor its own section on the store page: " + e.Message); }
         }
 
+        /// <summary>One tinted copy per vanilla material and colour, shared by every prefab that uses it.</summary>
         static readonly Dictionary<(Material, Color), Material> tinted = new Dictionary<(Material, Color), Material>();
         static Material Tint(Material src, Color tint)
         {

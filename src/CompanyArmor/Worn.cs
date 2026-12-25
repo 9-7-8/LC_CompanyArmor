@@ -12,9 +12,13 @@ namespace CompanyArmorMod
     /// <summary>What one player wears: an armor tier (0 = none) with its wear left, and the pieces.</summary>
     public class WornState
     {
+        /// <summary>The armor's tier (0: none) and the damage it can still block.</summary>
         public int Tier, Wear;
+        /// <summary>The pieces worn, as flags.</summary>
         public Piece Pieces;
+        /// <summary>Nothing is worn.</summary>
         public bool Empty => Tier <= 0 && Pieces == Piece.None;
+        /// <summary>A copy that can be changed without changing what the player wears.</summary>
         public WornState Copy() => new WornState { Tier = Tier, Wear = Wear, Pieces = Pieces };
     }
 
@@ -27,6 +31,11 @@ namespace CompanyArmorMod
             UpdateMsg = "CompanyArmor.Update", DiedMsg = "CompanyArmor.Died", ItemWearMsg = "CompanyArmor.ItemWear",
             FumbleMsg = "CompanyArmor.Fumble", RefuseMsg = "CompanyArmor.Refuse";
         const string SaveKey = "CompanyArmor.Worn";
+        /// <summary>The Company's moon (71-Gordion) in the game's list of levels.</summary>
+        const int CompanyLevelId = 3;
+        /// <summary>A client waits this long after joining before asking the host what it wears, and waits this long
+        /// for an armor item to appear before giving up on setting its wear.</summary>
+        const float AskDelaySeconds = 2f, ItemWaitSeconds = 10f;
 
         /// <summary>The local player's.</summary>
         public static WornState Me = new WornState();
@@ -51,10 +60,11 @@ namespace CompanyArmorMod
         }
 
         // ---------------- hooking up ----------------
+        /// <summary>StartOfRound.Start runs once the lobby's network is up: the host loads its record and the message handlers go on.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "Start")]
         static void Hook()
         {
-            Me = new WornState(); asked = false; askAt = Time.time + 2f;
+            Me = new WornState(); asked = false; askAt = Time.time + AskDelaySeconds;
             var nm = NetworkManager.Singleton;
             var msg = nm?.CustomMessagingManager;
             if (msg == null) return;
@@ -80,6 +90,7 @@ namespace CompanyArmorMod
             }
         }
 
+        /// <summary>Leaving the lobby: the handlers come off and the records are forgotten (the save file keeps them).</summary>
         [HarmonyPrefix, HarmonyPatch(typeof(StartOfRound), "OnDestroy")]
         static void Unhook()
         {
@@ -164,7 +175,7 @@ namespace CompanyArmorMod
 
         static IEnumerator SetItemWearSoon(ulong id, int wear)
         {
-            for (float until = Time.time + 10f; Time.time < until; )
+            for (float until = Time.time + ItemWaitSeconds; Time.time < until;)
             {
                 var sm = NetworkManager.Singleton?.SpawnManager;
                 if (sm != null && sm.SpawnedObjects.TryGetValue(id, out var no) && no != null)
@@ -192,7 +203,7 @@ namespace CompanyArmorMod
         }
 
         /// <summary>Host, when the ship lands at the Company: everyone's worn armor gets RepairAtCompanyPercent of its
-        /// durability back (100 = good as new). Broken armor is gone, so there is nothing to repair. (Her ask, 2026-12-20.)</summary>
+        /// durability back (100 = good as new). Broken armor is gone, so there is nothing to repair.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), "OnShipLandedMiscEvents")]
         static void RepairAtCompany()
         {
@@ -200,7 +211,7 @@ namespace CompanyArmorMod
             {
                 var sor = StartOfRound.Instance;
                 int pct = Plugin.RepairAtCompany.Value;
-                if (!Plugin.On || !IsServer || pct <= 0 || sor == null || sor.currentLevel == null || sor.currentLevel.levelID != 3) return;
+                if (!Plugin.On || !IsServer || pct <= 0 || sor == null || sor.currentLevel == null || sor.currentLevel.levelID != CompanyLevelId) return;
                 foreach (var p in sor.allPlayerScripts)
                 {
                     if (p == null || !p.isPlayerControlled) continue;
@@ -217,6 +228,7 @@ namespace CompanyArmorMod
             catch (System.Exception e) { Plugin.Log.LogError("Repair at the Company failed: " + e); }
         }
 
+        /// <summary>Host: shows one player a tip (a refused put-on, or the Company's repair).</summary>
         static void Refuse(ulong client, string why)
         {
             if (client == NetworkManager.ServerClientId) { Hud.Tip(why); return; }
@@ -278,6 +290,7 @@ namespace CompanyArmorMod
         }
 
         static bool wasDead;
+        /// <summary>KillPlayer can be called on someone already dead: remembered, so armor drops only on a real death.</summary>
         [HarmonyPrefix, HarmonyPatch(typeof(PlayerControllerB), nameof(PlayerControllerB.KillPlayer))]
         static void BeforeKill(PlayerControllerB __instance) { wasDead = __instance.isPlayerDead; }
 
@@ -335,6 +348,7 @@ namespace CompanyArmorMod
         }
 
         // ---------------- saving ----------------
+        /// <summary>The host's record of what everyone wears goes into the save file whenever the game saves.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(GameNetworkManager), nameof(GameNetworkManager.SaveGameValues))]
         static void Save()
         {
@@ -372,10 +386,12 @@ namespace CompanyArmorMod
         {
             if (!IsServer) return;
             foreach (var s in saved.Values) { s.Tier = 0; s.Wear = 0; s.Pieces = Piece.None; }
+            // Safe to ignore: the records above are already empty, and the next save writes them over the old ones.
             try { ES3.DeleteKey(SaveKey, GameNetworkManager.Instance.currentSaveFileName); } catch { }
             Plugin.Log.LogInfo("Fired: everyone's armor is gone");
         }
 
+        /// <summary>ResetShip runs on every computer when the crew is fired.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(StartOfRound), nameof(StartOfRound.ResetShip))]
         static void ShipReset()
         {

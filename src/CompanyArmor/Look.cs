@@ -45,10 +45,15 @@ namespace CompanyArmorMod
         };
 
         // ---------------- meshes and materials, made once ----------------
+        const string ResourcePrefix = "CompanyArmor.Pieces.", ObjectPrefix = "CompanyArmor_";
+        /// <summary>The first four bytes of a piece mesh file.</summary>
+        const string MeshMagic = "CAM1";
+        /// <summary>The most vertices a mesh with 16-bit indices can have, with room to spare.</summary>
+        const int MaxVertices16Bit = 65000;
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
 
-        static Stream Resource(string name) => typeof(Look).Assembly.GetManifestResourceStream("CompanyArmor.Pieces." + name);
+        static Stream Resource(string name) => typeof(Look).Assembly.GetManifestResourceStream(ResourcePrefix + name);
 
         internal static Mesh MeshOf(string file)
         {
@@ -57,7 +62,7 @@ namespace CompanyArmorMod
             {
                 if (s == null) { Plugin.Log.LogWarning($"no mesh {file} in the DLL"); return meshes[file] = null; }
                 var r = new BinaryReader(s);
-                if (new string(r.ReadChars(4)) != "CAM1") { Plugin.Log.LogWarning($"{file}: not a piece mesh"); return meshes[file] = null; }
+                if (new string(r.ReadChars(4)) != MeshMagic) { Plugin.Log.LogWarning($"{file}: not a piece mesh"); return meshes[file] = null; }
                 int nv = r.ReadInt32(), nt = r.ReadInt32();
                 var pos = new Vector3[nv]; var nrm = new Vector3[nv]; var uv = new Vector2[nv];
                 for (int i = 0; i < nv; i++)
@@ -68,7 +73,7 @@ namespace CompanyArmorMod
                 }
                 var tri = new int[nt * 3];
                 for (int i = 0; i < tri.Length; i++) tri[i] = r.ReadInt32();
-                m = new Mesh { name = "CompanyArmor_" + file, indexFormat = nv > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+                m = new Mesh { name = ObjectPrefix + file, indexFormat = nv > MaxVertices16Bit ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
                 m.vertices = pos; m.normals = nrm; m.uv = uv; m.triangles = tri;
                 m.RecalculateBounds(); m.RecalculateTangents();
                 return meshes[file] = m;
@@ -80,7 +85,7 @@ namespace CompanyArmorMod
             string key = KeyOf(s);
             if (materials.TryGetValue(key, out var mat) && mat != null) return mat;
             var tex = Picture(s);
-            tex.name = "CompanyArmor_" + key;
+            tex.name = ObjectPrefix + key;
             // Only the graphics card needs the picture: letting go of the copy in system memory halves what a look costs.
             // A look mod from before LookPixels (Armor Tailor 0.1.1 or older) still reads this texture, so with one
             // installed it's left as it was.
@@ -91,7 +96,7 @@ namespace CompanyArmorMod
             }
             var shader = Shader.Find("HDRP/Lit");
             mat = shader != null ? new Material(shader) : new Material(template);
-            mat.name = "CompanyArmor_" + key;
+            mat.name = ObjectPrefix + key;
             mat.SetTexture("_BaseColorMap", tex); mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Metallic", 0.2f); mat.SetFloat("_Smoothness", 0.4f);
             return materials[key] = mat;
@@ -166,18 +171,6 @@ namespace CompanyArmorMod
             return b;
         }
 
-        static Bounds Around(Body b, Vector3 centre, float radius, float below, float above)
-        {
-            Bounds? r = null;
-            foreach (var p in b.Points)
-            {
-                if (p.y < centre.y - below || p.y > centre.y + above) continue;
-                if (new Vector2(p.x - centre.x, p.z - centre.z).magnitude > radius) continue;
-                if (r == null) r = new Bounds(p, Vector3.zero); else { var x = r.Value; x.Encapsulate(p); r = x; }
-            }
-            return r ?? new Bounds(centre, Vector3.one * 0.1f);
-        }
-
         /// <summary>The shape's own bounds after its turn.</summary>
         static Bounds Turned(Mesh m, Quaternion q)
         {
@@ -190,9 +183,7 @@ namespace CompanyArmorMod
             return r.Value;
         }
 
-        // ---------------- putting a piece on ----------------
-        /// <summary>Puts the shape on the body; returns the objects made (one, or two for feet and hands).</summary>
-        // ---------------- fits she set by hand (the fitting page, 2026-12-09) ----------------
+        // ---------------- fits she set by hand (the fitting page) ----------------
         /// <summary>One placed part: the bone it rides on and where it sits in that bone's own frame.</summary>
         internal class Fit { public string Bone; public Vector3 P, S; public Quaternion R; }
         static Dictionary<string, List<Fit>> fits;
@@ -225,6 +216,8 @@ namespace CompanyArmorMod
             }
         }
 
+        // ---------------- putting a piece on ----------------
+        /// <summary>Puts the shape on the body; returns the objects made (one, or two for feet and hands).</summary>
         /// <param name="handFits">False: placed automatically from this body's own bones even if there's a hand fit
         /// (menu previews: their models stand in a resting pose, where the boots' hand fit sinks under the feet).</param>
         internal static List<GameObject> Put(Body b, Shape s, Material template, int layer, string tag, bool handFits = true)
@@ -239,7 +232,7 @@ namespace CompanyArmorMod
                 {
                     var bone = b.Bone(f.Bone);
                     if (bone == null) { Plugin.Log.LogWarning($"no bone {f.Bone} on this body for {tag}"); continue; }
-                    var go = new GameObject("CompanyArmor_" + tag); go.layer = layer;
+                    var go = new GameObject(ObjectPrefix + tag) { layer = layer };
                     go.AddComponent<MeshFilter>().sharedMesh = mesh;
                     go.AddComponent<MeshRenderer>().sharedMaterial = mat;
                     go.transform.SetParent(bone, false);
@@ -254,35 +247,35 @@ namespace CompanyArmorMod
             {
                 case Slot.Chest:
                 case Slot.Harness:
-                {
-                    var chest = b.Bone("spine.003", "spine.002");
-                    var neck = b.Bone("spine.004");
-                    if (chest == null) { Plugin.Log.LogWarning("no chest bone on this body"); break; }
-                    var c = b.Local(chest.position);
-                    float neckY = neck != null ? b.Local(neck.position).y : c.y + 0.2f;
-                    // sized by the shoulders: the gap between the two shoulder bones, times the shape's Size
-                    var sl = b.Bone("arm.L_upper", "shoulder.L"); var sr = b.Bone("arm.R_upper", "shoulder.R");
-                    float shoulders = sl != null && sr != null ? Mathf.Abs(b.Local(sl.position).x - b.Local(sr.position).x) : 0.4f;
-                    float scale = shoulders * s.Size / Mathf.Max(0.01f, own.size.x);
-                    // never longer than neck to waist (her note 2026-12-09: the vests were too long and way oversized)
-                    var waist = b.Bone("spine");
-                    float torsoLen = waist != null ? neckY - b.Local(waist.position).y : 0.45f;
-                    scale = Mathf.Min(scale, torsoLen * s.Length / Mathf.Max(0.01f, own.size.y));
-                    // top of the piece at the neck, centred on the chest bone
-                    var at = new Vector3(c.x - own.center.x * scale, neckY - own.max.y * scale + 0.05f, c.z - own.center.z * scale);
-                    Plugin.Log.LogInfo($"CA LOOK fit {tag}: shoulders {shoulders:0.000}, scale {scale:0.000}, size {own.size * scale}, at {at}");
-                    // a flat piece (plates modelled thin) is stretched front to back so it clears the chest
-                    float deep = own.size.z * scale, need = shoulders * 1.0f;
-                    float stretch = deep < need ? need / Mathf.Max(0.01f, deep) : 1f;
-                    at.z = c.z - own.center.z * scale * stretch;
-                    var go = Make(b, chest, mesh, mat, turn, scale, at, false, layer, tag);
-                    // and widened back to the shoulders when the waist cap made it narrow (her note: "too narrow now")
-                    float wide = shoulders * s.Size / Mathf.Max(0.01f, own.size.x * scale);
-                    Stretch(go, turn, Vector3.forward, stretch);
-                    Stretch(go, turn, Vector3.right, wide);
-                    made.Add(go);
-                    break;
-                }
+                    {
+                        var chest = b.Bone("spine.003", "spine.002");
+                        var neck = b.Bone("spine.004");
+                        if (chest == null) { Plugin.Log.LogWarning("no chest bone on this body"); break; }
+                        var c = b.Local(chest.position);
+                        float neckY = neck != null ? b.Local(neck.position).y : c.y + 0.2f;
+                        // sized by the shoulders: the gap between the two shoulder bones, times the shape's Size
+                        var sl = b.Bone("arm.L_upper", "shoulder.L"); var sr = b.Bone("arm.R_upper", "shoulder.R");
+                        float shoulders = sl != null && sr != null ? Mathf.Abs(b.Local(sl.position).x - b.Local(sr.position).x) : 0.4f;
+                        float scale = shoulders * s.Size / Mathf.Max(0.01f, own.size.x);
+                        // never longer than neck to waist (her note 2026-12-09: the vests were too long and way oversized)
+                        var waist = b.Bone("spine");
+                        float torsoLen = waist != null ? neckY - b.Local(waist.position).y : 0.45f;
+                        scale = Mathf.Min(scale, torsoLen * s.Length / Mathf.Max(0.01f, own.size.y));
+                        // top of the piece at the neck, centred on the chest bone
+                        var at = new Vector3(c.x - own.center.x * scale, neckY - own.max.y * scale + 0.05f, c.z - own.center.z * scale);
+                        Plugin.Log.LogInfo($"CA LOOK fit {tag}: shoulders {shoulders:0.000}, scale {scale:0.000}, size {own.size * scale}, at {at}");
+                        // a flat piece (plates modelled thin) is stretched front to back so it clears the chest
+                        float deep = own.size.z * scale, need = shoulders;
+                        float stretch = deep < need ? need / Mathf.Max(0.01f, deep) : 1f;
+                        at.z = c.z - own.center.z * scale * stretch;
+                        var go = Make(b, chest, mesh, mat, turn, scale, at, false, layer, tag);
+                        // and widened back to the shoulders when the waist cap made it narrow (her note: "too narrow now")
+                        float wide = shoulders * s.Size / Mathf.Max(0.01f, own.size.x * scale);
+                        Stretch(go, turn, Vector3.forward, stretch);
+                        Stretch(go, turn, Vector3.right, wide);
+                        made.Add(go);
+                        break;
+                    }
                 case Slot.Feet:
                     foreach (var side in new[] { "L", "R" })
                     {
@@ -328,13 +321,14 @@ namespace CompanyArmorMod
             go.transform.localScale = Vector3.Scale(go.transform.localScale, Vector3.one + k * (by - 1f));
         }
 
+        /// <summary>One part, placed in the body's frame and then handed to its bone. A mirrored part (the left one of a
+        /// pair) is flipped left to right.</summary>
         static GameObject Make(Body b, Transform bone, Mesh mesh, Material mat, Quaternion turn, float scale, Vector3 localAt, bool mirror, int layer, string tag)
         {
-            var go = new GameObject("CompanyArmor_" + tag);
-            go.layer = layer;
+            var go = new GameObject(ObjectPrefix + tag) { layer = layer };
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;
-            go.transform.position = b.World(mirror ? new Vector3(localAt.x, localAt.y, localAt.z) : localAt);
+            go.transform.position = b.World(localAt);
             go.transform.rotation = b.Root.rotation * turn;
             go.transform.localScale = new Vector3(mirror ? -scale : scale, scale, scale);
             go.transform.SetParent(bone, true);

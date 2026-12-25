@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -10,11 +11,16 @@ namespace CompanyArmorMod
     internal static class Hud
     {
         public const string Header = "Company Armor";
+        /// <summary>The vanilla scrap whose drop sound plays when armor breaks.</summary>
+        const string BreakSoundItem = "Metal sheet";
+        /// <summary>How long the line stays white after a blocked hit, and how often the line is rewritten, in seconds.</summary>
+        const float FlashSeconds = 0.6f, RefreshSeconds = 0.2f;
         static readonly Color Orange = new Color(1f, 0.42f, 0f, 1f);
         static GameObject canvasGo;
         static TextMeshProUGUI text;
         static TMP_FontAsset font;
         static float next, flashUntil;
+        /// <summary>The last tip and HUD line shown: the self-test reads them.</summary>
         internal static string LastTip, LastLine;
 
         public static void Tip(string body)
@@ -23,13 +29,14 @@ namespace CompanyArmorMod
             HUDManager.Instance?.DisplayTip(Header, body, false, false, "");
         }
 
-        public static void Blocked(int amount) { flashUntil = Time.time + 0.6f; next = 0f; }
+        /// <summary>A hit was blocked: the line flashes white and is rewritten at once with the new wear.</summary>
+        public static void Blocked() { flashUntil = Time.time + FlashSeconds; next = 0f; }
 
         public static void Broke(ArmorDef d)
         {
             Tip($"Your {d?.Name ?? "armor"} broke.");
             var me = StartOfRound.Instance?.localPlayerController;
-            var clip = StartOfRound.Instance?.allItemsList?.itemsList?.FirstOrDefault(i => i != null && i.itemName == "Metal sheet")?.dropSFX;
+            var clip = StartOfRound.Instance?.allItemsList?.itemsList?.FirstOrDefault(i => i != null && i.itemName == BreakSoundItem)?.dropSFX;
             if (me != null && clip != null) me.itemAudio?.PlayOneShot(clip, 1f);
         }
 
@@ -40,14 +47,14 @@ namespace CompanyArmorMod
                 && HUDManager.Instance != null && HUDManager.Instance.HUDContainer != null && HUDManager.Instance.HUDContainer.activeInHierarchy;
             if (!show) { if (canvasGo != null) canvasGo.SetActive(false); LastLine = null; return; }
             if (Time.time < next) return;
-            next = Time.time + 0.2f;
+            next = Time.time + RefreshSeconds;
             Ensure();
             canvasGo.SetActive(true);
             if (font == null) font = Object.FindObjectOfType<Terminal>()?.screenText?.textComponent?.font
                 ?? Resources.FindObjectsOfTypeAll<Terminal>().Select(t => t?.screenText?.textComponent?.font).FirstOrDefault(f => f != null);
             if (font != null && text.font != font) text.font = font;
             var a = Defs.TierOf(Worn.Me.Tier);
-            var lines = new System.Collections.Generic.List<string>();
+            var lines = new List<string>();
             if (Worn.Me.Tier > 0 && a != null)
                 lines.Add($"{a.Name.ToUpperInvariant()} {Mathf.CeilToInt(100f * Worn.Me.Wear / Mathf.Max(1, a.MaxWear))}%");
             var pieces = Defs.Pieces.Where(d => (Worn.Me.Pieces & d.Piece) != 0).Select(d => d.Name.ToUpperInvariant()).ToList();
