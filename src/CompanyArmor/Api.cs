@@ -69,9 +69,20 @@ namespace CompanyArmorMod
         /// <summary>The mesh an armor or piece is drawn with (null: no model). Shared: don't change it.</summary>
         public static Mesh LookMesh(string id) => Look.ByDef.TryGetValue(id ?? "", out var s) ? Look.MeshOf(s.File) : null;
 
-        /// <summary>The material an armor or piece is drawn with (its texture is readable). Shared: copy it before changing it.</summary>
+        /// <summary>The material an armor or piece is drawn with. Shared: copy it before changing it. Since 0.3.3 its
+        /// texture is no longer readable (that kept a second copy of every look in memory): read the picture with
+        /// <see cref="LookPixels"/> instead.</summary>
         public static Material LookMaterial(string id, Material template = null) =>
             Look.ByDef.TryGetValue(id ?? "", out var s) ? Look.MaterialOf(s, template) : null;
+
+        /// <summary>The picture an armor or piece is drawn with: its pixels as the texture stores them (bottom row first)
+        /// and its size. Null if the id has no model. It's decoded anew on every call (a few milliseconds, about 1 MB),
+        /// so keep the result rather than asking again. Main thread only. Since 0.3.3.</summary>
+        public static Color32[] LookPixels(string id, out int width, out int height)
+        {
+            width = height = 0;
+            return Look.ByDef.TryGetValue(id ?? "", out var s) ? Look.PixelsOf(s, out width, out height) : null;
+        }
 
         /// <summary>Puts one armor or piece on any body that uses the player model (a menu preview, for example), the way
         /// it's worn. "skin" is the body's SkinnedMeshRenderer; the parts take its layer. Returns the objects made (destroy

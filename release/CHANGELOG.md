@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+- Less memory: each armor look's picture is now held once, on the graphics card, instead of twice (about 1.4 MB a look instead of 2.8 MB). Nothing looks different.
+- New setting `CompressArmorTextures` (off): also compresses the pictures, to about 0.35 MB a look. Colours can band slightly on smooth shading, so compare before leaving it on. Restart after changing it.
+- For look mods: `Api.LookPixels` gives a look's picture as pixels. The texture on `Api.LookMaterial` can no longer be read directly; with Armor Tailor 0.1.1 or older installed it still can, so that pairing keeps working, but update Armor Tailor to 0.1.2 to get the saving.
+
 ## 0.3.2
 - With Store Sections (0.2.0 or newer) and without Company R&D, the armor and pieces in the game's store go in Store Sections' ARMOR section, just after the weapons (the same section Company R&D gives them), and Web cutters in TOOLS, instead of a COMPANY ARMOR heading of our own. Without Store Sections the store page is as before.
 

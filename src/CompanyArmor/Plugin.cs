@@ -24,11 +24,11 @@ namespace CompanyArmorMod
     [BepInDependency(StoreSectionsSupport.Guid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.3.2";
+        public const string Guid = "nine78.companyarmor", Name = "Company Armor", Version = "0.3.3";
         internal const string CrdGuid = "nine78.companyrnd";
         internal const string Description = "Armor you wear, researched with Company R&D or bought in the store: eight tiers from leather to unobtanium, pieces against knockback, lifting, head grabs and webs, and wards that slow every one-shot kill.";
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> Enabled, WardsNeedArmor, ShowHud, ShowOnPlayers;
+        internal static ConfigEntry<bool> Enabled, WardsNeedArmor, ShowHud, ShowOnPlayers, CompressLooks;
         internal static ConfigEntry<int> WardLevels, WardSeconds, BootsLevels, RepairAtCompany;
 
         internal static bool On => Enabled == null || Enabled.Value;
@@ -42,6 +42,9 @@ namespace CompanyArmorMod
                 "Show what you wear, and how worn your armor is, under your health.");
             ShowOnPlayers = Config.Bind("General", "ShowArmorOnPlayers", true,
                 "Draw the armor and pieces each player wears on their body. Off: nobody's armor is drawn on your screen (it still protects).");
+            CompressLooks = Config.Bind("General", "CompressArmorTextures", false,
+                "Keep each armor's picture compressed in graphics memory: about 0.35 MB a look instead of 1.4 MB. Colours can band slightly on smooth shading, " +
+                "so it's off until you've compared the two. Only your own screen; read when a look is first drawn, so restart after changing it.");
             RepairAtCompany = Config.Bind("General", "RepairAtCompanyPercent", 100, new ConfigDescription(
                 "When the ship lands at the Company, the armor each player wears gets this much of its durability back, in percent (100 = good as new). Broken armor is gone and isn't brought back. 0: no repairs. The host's setting counts.",
                 new AcceptableValueRange<int>(0, 100)));

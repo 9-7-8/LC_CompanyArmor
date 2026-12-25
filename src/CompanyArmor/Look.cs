@@ -77,13 +77,18 @@ namespace CompanyArmorMod
 
         internal static Material MaterialOf(Shape s, Material template)
         {
-            string key = s.File + (s.Colour.HasValue ? "/" + ColorUtility.ToHtmlStringRGB(s.Colour.Value) : "");
+            string key = KeyOf(s);
             if (materials.TryGetValue(key, out var mat) && mat != null) return mat;
-            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
-            using (var st = Resource(s.File + ".png"))
-            using (var ms = new MemoryStream()) { st?.CopyTo(ms); ImageConversion.LoadImage(tex, ms.ToArray(), false); }
-            if (s.Colour.HasValue) Recolour(tex, s.Colour.Value);
+            var tex = Picture(s);
             tex.name = "CompanyArmor_" + key;
+            // Only the graphics card needs the picture: letting go of the copy in system memory halves what a look costs.
+            // A look mod from before LookPixels (Armor Tailor 0.1.1 or older) still reads this texture, so with one
+            // installed it's left as it was.
+            if (!OldLookReader)
+            {
+                if (Plugin.CompressLooks.Value) tex.Compress(false);
+                tex.Apply(false, true);
+            }
             var shader = Shader.Find("HDRP/Lit");
             mat = shader != null ? new Material(shader) : new Material(template);
             mat.name = "CompanyArmor_" + key;
@@ -91,6 +96,34 @@ namespace CompanyArmorMod
             mat.SetFloat("_Metallic", 0.2f); mat.SetFloat("_Smoothness", 0.4f);
             return materials[key] = mat;
         }
+
+        /// <summary>A shape's picture as its texture stores it (bottom row first), decoded from the DLL each time it's
+        /// asked for: look mods read it once and keep what they need.</summary>
+        internal static Color32[] PixelsOf(Shape s, out int width, out int height)
+        {
+            var tex = Picture(s);
+            width = tex.width; height = tex.height;
+            var px = tex.GetPixels32();
+            UnityEngine.Object.Destroy(tex);
+            return px;
+        }
+
+        static string KeyOf(Shape s) => s.File + (s.Colour.HasValue ? "/" + ColorUtility.ToHtmlStringRGB(s.Colour.Value) : "");
+
+        /// <summary>The shape's picture from the DLL, recoloured if the shape says so; still readable.</summary>
+        static Texture2D Picture(Shape s)
+        {
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            using (var st = Resource(s.File + ".png"))
+            using (var ms = new MemoryStream()) { st?.CopyTo(ms); ImageConversion.LoadImage(tex, ms.ToArray(), false); }
+            if (s.Colour.HasValue) Recolour(tex, s.Colour.Value);
+            return tex;
+        }
+
+        const string ArmorTailorGuid = "nine78.armortailor";
+        static readonly Version FirstLookPixelsReader = new Version(0, 1, 2);
+        static bool OldLookReader =>
+            BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(ArmorTailorGuid, out var info) && info.Metadata.Version < FirstLookPixelsReader;
 
         /// <summary>Shades of one colour: dark parts stay dark, light parts take the colour (the black vest made into leather).</summary>
         static void Recolour(Texture2D t, Color c)
